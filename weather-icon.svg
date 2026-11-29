@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0c9b96"/>
+      <stop offset="1" stop-color="#075e64"/>
+    </linearGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#063f43" flood-opacity=".26"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#sky)"/>
+  <circle cx="365" cy="155" r="77" fill="#ffc66d"/>
+  <g stroke="#ffd995" stroke-linecap="round" stroke-width="18">
+    <path d="M365 43v-15M365 282v-15M253 155h-15M492 155h-15M286 76l-11-11M455 245l-11-11M444 76l11-11M275 245l11-11"/>
+  </g>
+  <path d="M145 375h231a67 67 0 0 0-5-134 89 89 0 0 0-165-29 74 74 0 0 0-61 163Z" fill="#f7fffd" filter="url(#lift)"/>
+  <path d="m259 321 59-4-36 66 44-15-71 101 17-70-48 18z" fill="#ef805a" stroke="#fff4df" stroke-linejoin="round" stroke-width="10"/>
+</svg>

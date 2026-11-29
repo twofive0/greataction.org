@@ -1,35 +1,285 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-beta1/dist/css/bootstrap.min.css" integrity="sha384-giJF6kkoqNQ00vy+HMDP7azOuL0xtbfIcaT9wjKHr8RbDVddVHyTfAAsrekwKmP1" crossorigin="anonymous">
-    <title>greataction.org</title>
-  </head>
-  <body>
-    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js" integrity="sha384-Zmp7rVo3mIykV+2+9J3UJ46jBk0WLaUAdn689aCwoqbBJiSnjAK/l8WvCWPIPm49" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/popper.js@2.0.0-beta.1/dist/umd/popper.min.js" integrity="sha384-b/U6ypiBEHpOf/4+1nzFpr53nxSS+GLCkfwBdFNTxtclqqenISfwAzpKaMNFNmj4" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0-beta1/dist/js/bootstrap.min.js" integrity="sha384-yb/3qK3YcXe1vyi0tZmWjKV/IVRzjIgQ2fexm1vmruXA/oVmKjxO5zMk5L5UN3zV" crossorigin="anonymous"></script>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f2">
+  <meta name="description" content="greataction.org is a personal playground for useful tools, small experiments, and curious projects.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23f05235'/%3E%3Cpath d='M43 23a15 15 0 1 0 3 12H33v-7h21v6c0 13-9 22-22 22A23 23 0 1 1 53 21z' fill='%23f7f7f0'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <title>greataction.org — personal experiments</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f6f7f2;
+      --ink: #1c2929;
+      --muted: #65716e;
+      --line: #d7ddd6;
+      --red: #f05235;
+      --blue: #305ea8;
+      --lime: #c9e74b;
+      --teal: #137b72;
+      font-family: "Space Grotesk", sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      font-synthesis: none;
+    }
+    * { box-sizing: border-box; }
+    html { min-width: 320px; scroll-behavior: smooth; }
+    body { margin: 0; min-height: 100vh; background: var(--paper); }
+    a { color: inherit; }
+    button { font: inherit; }
+    .shell { width: min(1320px, calc(100% - 64px)); margin: 0 auto; }
+    .masthead { display: flex; align-items: center; justify-content: space-between; min-height: 76px; border-bottom: 1px solid var(--line); }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 700; text-decoration: none; }
+    .brand-mark { display: grid; width: 34px; aspect-ratio: 1; place-items: center; border-radius: 11px; background: var(--red); color: var(--paper); font-size: 23px; line-height: 1; font-weight: 500; }
+    .domain { letter-spacing: 0; }
+    .mast-meta { display: flex; align-items: center; gap: 12px; color: var(--muted); font: 11px "DM Mono", monospace; text-transform: uppercase; }
+    .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 4px #137b7217; }
+    main { padding: 34px 0 76px; }
+    .hero { display: grid; grid-template-columns: minmax(0, .88fr) minmax(420px, 1.12fr); align-items: center; gap: clamp(32px, 6vw, 88px); min-height: 0; }
+    .intro { padding: 8px 0 18px; }
+    .kicker { display: flex; align-items: center; gap: 10px; margin-bottom: 25px; color: var(--teal); font: 11px "DM Mono", monospace; letter-spacing: 0; text-transform: uppercase; }
+    .kicker::before { width: 28px; height: 2px; content: ""; background: var(--red); }
+    h1 { max-width: 620px; margin: 0; font-size: clamp(48px, 5.2vw, 72px); line-height: .99; letter-spacing: 0; font-weight: 600; }
+    .domain-suffix { color: var(--red); font-size: .72em; font-weight: 500; }
+    .lead { max-width: 455px; margin: 25px 0 0; color: #43504d; font-size: 18px; line-height: 1.55; }
+    .lead strong { color: var(--ink); font-weight: 600; }
+    .hero-note { display: flex; align-items: center; gap: 12px; margin-top: 31px; color: var(--muted); font: 11px "DM Mono", monospace; }
+    .note-rule { width: 40px; height: 1px; background: var(--line); }
+    .banner-wrap { position: relative; min-width: 0; }
+    .banner-frame { position: relative; overflow: hidden; aspect-ratio: 1.42; background: #dce7dc; border: 1px solid #c8d1c8; border-radius: 4px; box-shadow: 12px 12px 0 #e7e9dc; }
+    #workbench { display: block; width: 100%; height: 100%; }
+    .banner-link { position: absolute; z-index: 1; display: block; border: 1px solid transparent; border-radius: 5px; }
+    .banner-link:hover { background: #ffffff10; }
+    .banner-link:focus-visible { border-color: var(--lime); outline: 3px solid var(--ink); outline-offset: 2px; }
+    .banner-weather { left: 8.75%; top: 23.1%; width: 38.2%; height: 60.2%; }
+    .banner-news { left: 51.1%; top: 23.1%; width: 39.5%; height: 33%; }
+    .banner-caption { display: flex; justify-content: space-between; gap: 12px; margin-top: 15px; color: var(--muted); font: 10px "DM Mono", monospace; letter-spacing: 0; text-transform: uppercase; }
+    .caption-id { color: var(--red); }
+    .projects { margin-top: 32px; border-top: 1px solid var(--ink); }
+    .projects-head { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; padding: 17px 0 13px; }
+    .projects-head h2 { margin: 0; font-size: 20px; font-weight: 600; }
+    .projects-head p { margin: 0; color: var(--muted); font: 11px "DM Mono", monospace; }
+    .project-link { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto 28px; align-items: center; gap: 19px; min-height: 90px; border-top: 1px solid var(--line); text-decoration: none; transition: background-color 160ms ease, padding 160ms ease; }
+    .project-link:last-child { border-bottom: 1px solid var(--line); }
+    .project-link:hover, .project-link:focus-visible { padding-inline: 12px; background: #ecefe6; outline: none; }
+    .project-icon { display: grid; width: 48px; aspect-ratio: 1; place-items: center; border-radius: 14px; }
+    .project-icon svg { width: 25px; height: 25px; }
+    .weather-icon { background: #d8eee4; color: var(--teal); }
+    .news-icon { background: #f9dfd4; color: #bd482f; }
+    .project-name { font-size: 17px; font-weight: 600; }
+    .project-description { margin-top: 4px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+    .project-type { color: var(--muted); font: 10px "DM Mono", monospace; text-transform: uppercase; }
+    .project-arrow { color: var(--red); font-size: 21px; text-align: right; transition: transform 160ms ease; }
+    .project-link:hover .project-arrow { transform: translate(3px, -3px); }
+    footer { display: flex; justify-content: space-between; gap: 20px; padding: 20px 0 28px; color: var(--muted); font: 10px "DM Mono", monospace; text-transform: uppercase; }
+    @media (max-width: 820px) {
+      .shell { width: min(100% - 40px, 650px); }
+      main { padding-top: 37px; }
+      .hero { grid-template-columns: 1fr; gap: 34px; min-height: auto; }
+      .intro { padding-bottom: 0; }
+      .banner-wrap { width: min(100%, 620px); margin-inline: auto; }
+      .projects { margin-top: 38px; }
+    }
+    @media (max-width: 520px) {
+      .shell { width: calc(100% - 32px); }
+      .masthead { min-height: 64px; }
+      .mast-meta { gap: 8px; font-size: 9px; }
+      main { padding-top: 32px; }
+      .kicker { margin-bottom: 18px; }
+      h1 { font-size: 48px; }
+      .lead { margin-top: 19px; font-size: 16px; }
+      .hero-note { margin-top: 23px; }
+      .banner-frame { aspect-ratio: 1.42; box-shadow: 7px 7px 0 #e7e9dc; }
+      .projects { margin-top: 35px; }
+      .projects-head { align-items: flex-start; flex-direction: column; gap: 5px; }
+      .project-link { grid-template-columns: 48px minmax(0, 1fr) 22px; gap: 12px; min-height: 84px; }
+      .project-icon { width: 42px; border-radius: 12px; }
+      .project-type { display: none; }
+      .project-name { font-size: 16px; }
+      .project-description { max-width: 260px; font-size: 12px; }
+      footer { font-size: 9px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="masthead">
+      <a class="brand" href="index.html" aria-label="greataction.org home">
+        <span class="brand-mark" aria-hidden="true">g</span>
+        <span class="domain">greataction.org</span>
+      </a>
+      <div class="mast-meta"><span class="pulse" aria-hidden="true"></span><span>Personal / In progress</span></div>
+    </header>
 
-    <nav class="navbar navbar-expand-lg navbar-light bg-light">
-        <a class="navbar-brand" href="#">greataction.org</a>
-        <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
-          <span class="navbar-toggler-icon"></span>
-        </button>
-      
-        <div class="collapse navbar-collapse" id="navbarSupportedContent">
-          <ul class="navbar-nav mr-auto">
-            <li class="nav-item active">
-              <a class="nav-link" href="#">Home</a>
-            </li>
-            <li class="nav-item">
-              <a class="nav-link" href="#">Archive</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" href="#">Software</a>
-            </li>
-          </ul>
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <div class="intro">
+          <div class="kicker">A little corner of the internet</div>
+          <h1 id="page-title">great<br>action<span class="domain-suffix">.org</span></h1>
+          <p class="lead">A personal playground for <strong>useful tools, curious experiments,</strong> and whatever seems like a good idea today.</p>
+          <div class="hero-note"><span class="note-rule" aria-hidden="true"></span><span>Made for fun. Kept around if it works.</span></div>
         </div>
-      </nav>
-  </body>
+        <div class="banner-wrap">
+          <div class="banner-frame">
+            <canvas id="workbench" role="img" aria-label="An animated workshop board with weather, news, and experiment sketches"></canvas>
+            <a class="banner-link banner-weather" href="weather.html" aria-label="A little atmosphere: open Weather Smasher" title="Open Weather Smasher"></a>
+            <a class="banner-link banner-news" href="news.html" aria-label="The daily signal: open News Desk" title="Open News Desk"></a>
+          </div>
+          <div class="banner-caption"><span>Workbench / live sketches</span><span class="caption-id">Fig. 001</span></div>
+        </div>
+      </section>
+
+      <section class="projects" aria-labelledby="projects-title">
+        <div class="projects-head">
+          <h2 id="projects-title">Things to try</h2>
+          <p>A few small projects, still being tinkered with</p>
+        </div>
+        <a class="project-link" href="weather.html">
+          <span class="project-icon weather-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="15.5" cy="7" r="3.5"/><path d="M15.5 1.5v1M21 7h1M19.4 3.1l.7-.7M4.5 17.5a4 4 0 0 1 .8-7.9 5.2 5.2 0 0 1 10.1 1.6 3.2 3.2 0 1 1 .2 6.3z"/></svg>
+          </span>
+          <span><span class="project-name">Weather Smasher</span><span class="project-description">Forecasts, conditions, and a little radar watching.</span></span>
+          <span class="project-type">Weather / tool</span><span class="project-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="project-link" href="news.html">
+          <span class="project-icon news-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h14a1 1 0 0 1 1 1v14H5a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2z"/><path d="M7 8h5v5H7zM14.5 8H17M14.5 11H17M7 16h10M7 19h10"/></svg>
+          </span>
+          <span><span class="project-name">News Desk</span><span class="project-description">A home for RSS feeds, headlines, and the day's reading.</span></span>
+          <span class="project-type">Reading / tool</span><span class="project-arrow" aria-hidden="true">↗</span>
+        </a>
+        <a class="project-link" href="https://github.com/twofive0" target="_blank" rel="noopener noreferrer">
+          <span class="project-icon" style="background:#e2e8eb;color:#203332" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .9a11.1 11.1 0 0 0-3.51 21.63c.56.1.76-.24.76-.54v-2.08c-3.1.68-3.75-1.32-3.75-1.32-.5-1.28-1.23-1.62-1.23-1.62-1.01-.69.08-.68.08-.68 1.12.08 1.71 1.15 1.71 1.15.99 1.7 2.59 1.21 3.22.92.1-.72.39-1.21.7-1.49-2.47-.28-5.06-1.23-5.06-5.5 0-1.22.44-2.22 1.15-3-.12-.29-.5-1.43.11-2.98 0 0 .94-.3 3.06 1.15a10.65 10.65 0 0 1 5.57 0c2.12-1.45 3.05-1.15 3.05-1.15.61 1.55.23 2.69.12 2.98.71.78 1.14 1.78 1.14 3.01 0 4.28-2.6 5.21-5.08 5.49.4.35.75 1.02.75 2.06v3.06c0 .3.2.65.77.54A11.1 11.1 0 0 0 12 .9Z"/></svg>
+          </span>
+          <span><span class="project-name">Other Projects on Github (may be defunct)</span><span class="project-description">A collection of older experiments and assorted code.</span></span>
+          <span class="project-type">GitHub / archive</span><span class="project-arrow" aria-hidden="true">↗</span>
+        </a>
+      </section>
+    </main>
+
+    <footer><span>greataction.org</span><span>A personal project shelf</span></footer>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.querySelector("#workbench");
+      const context = canvas.getContext("2d");
+      const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+      let frame = 0;
+      let width = 0;
+      let height = 0;
+      let animationFrame = 0;
+      const palette = { ink: "#203332", red: "#f05235", blue: "#305ea8", lime: "#c9e74b", teal: "#137b72", cream: "#f6f7f2", pale: "#e4ecd9", line: "#b7c8b7" };
+
+      function resize() {
+        const bounds = canvas.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        width = bounds.width;
+        height = bounds.height;
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        draw();
+      }
+      function roundedRect(x, y, w, h, radius, fill, stroke) {
+        context.beginPath();
+        context.roundRect(x, y, w, h, radius);
+        if (fill) { context.fillStyle = fill; context.fill(); }
+        if (stroke) { context.strokeStyle = stroke; context.stroke(); }
+      }
+      function label(text, x, y, color = palette.ink, size = 10) {
+        context.fillStyle = color;
+        context.font = `500 ${size}px "DM Mono", monospace`;
+        context.fillText(text, x, y);
+      }
+      function draw() {
+        if (!width || !height) return;
+        const scale = width / 560;
+        context.save();
+        context.scale(scale, scale);
+        context.clearRect(0, 0, 560, 394);
+        context.fillStyle = palette.pale;
+        context.fillRect(0, 0, 560, 394);
+        context.strokeStyle = "#d2decf";
+        context.lineWidth = 1;
+        for (let x = 20; x < 560; x += 24) { context.beginPath(); context.moveTo(x, 0); context.lineTo(x, 394); context.stroke(); }
+        for (let y = 16; y < 394; y += 24) { context.beginPath(); context.moveTo(0, y); context.lineTo(560, y); context.stroke(); }
+
+        roundedRect(28, 27, 504, 340, 5, "#f6f7f2", "#b7c8b7");
+        label("FIELD NOTES     /     PROJECT MIXER", 49, 55, palette.teal, 10);
+        context.fillStyle = palette.red;
+        context.fillRect(49, 67, 45, 3);
+        label("IDEAS IN MOTION", 444, 55, palette.red, 9);
+
+        roundedRect(49, 91, 214, 237, 4, "#dcebe1", "#b7c8b7");
+        label("01  /  WEATHER", 65, 114, palette.teal, 9);
+        context.fillStyle = palette.ink;
+        context.font = "600 31px 'Space Grotesk', sans-serif";
+        context.fillText("A little", 65, 158);
+        context.fillText("atmosphere", 65, 192);
+        context.fillStyle = palette.teal;
+        context.fillRect(65, 210, 170, 1);
+        label("FORECAST / RADAR / CONDITIONS", 65, 231, palette.muted || "#65716e", 8);
+        const wave = frame * 0.045;
+        context.beginPath();
+        context.moveTo(65, 281);
+        for (let x = 0; x <= 170; x += 2) {
+          const y = 281 + Math.sin(x * 0.055 + wave) * (8 + 5 * Math.sin(x * 0.018 + wave * 0.7));
+          context.lineTo(65 + x, y);
+        }
+        context.strokeStyle = palette.teal;
+        context.lineWidth = 2;
+        context.stroke();
+        label("LIVE CONDITIONS", 65, 310, palette.teal, 8);
+
+        roundedRect(286, 91, 221, 130, 4, palette.blue, null);
+        label("02  /  NEWS DESK", 302, 114, "#dbe6f8", 9);
+        context.fillStyle = palette.cream;
+        context.font = "500 23px 'Space Grotesk', sans-serif";
+        context.fillText("The daily", 302, 154);
+        context.fillText("signal", 302, 181);
+        for (let index = 0; index < 5; index++) {
+          const bar = 12 + ((index * 19 + frame * 0.7) % 35);
+          context.fillStyle = index === 3 ? palette.lime : "#89a5d4";
+          context.fillRect(454 + index * 8, 201 - bar, 4, bar);
+        }
+
+        roundedRect(286, 238, 221, 90, 4, "#f8dfd1", null);
+        label("03  /  OPEN EXPERIMENT", 302, 260, "#a54631", 9);
+        context.fillStyle = palette.ink;
+        context.font = "500 20px 'Space Grotesk', sans-serif";
+        context.fillText("What if…", 302, 293);
+        context.save();
+        context.translate(457, 283);
+        context.rotate(Math.sin(frame * 0.035) * 0.09);
+        context.fillStyle = palette.red;
+        context.fillRect(-18, -18, 36, 36);
+        context.fillStyle = palette.cream;
+        context.font = "500 20px 'Space Grotesk', sans-serif";
+        context.fillText("?", -5, 7);
+        context.restore();
+
+        label("BUILD  /  BREAK  /  BEGIN AGAIN", 49, 350, palette.ink, 9);
+        context.restore();
+        frame++;
+        if (!reducedMotion.matches) animationFrame = requestAnimationFrame(draw);
+      }
+      const observer = new ResizeObserver(resize);
+      observer.observe(canvas);
+      reducedMotion.addEventListener?.("change", () => {
+        cancelAnimationFrame(animationFrame);
+        if (!reducedMotion.matches) draw();
+      });
+    })();
+  </script>
+</body>
 </html>
