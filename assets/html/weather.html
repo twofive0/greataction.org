@@ -179,6 +179,14 @@ footer span { display: inline-block; margin: 0 6px; }
 #map .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; background: var(--bar); color: var(--tint); border-color: var(--separator); }
 #map .leaflet-control-attribution { background: var(--bar); color: var(--label-2); font-size: 10px; }
 #map .leaflet-control-attribution a { color: var(--tint); }
+.map-btn { position: absolute; z-index: 3; top: calc(var(--safe-t) + 10px); right: max(10px, env(safe-area-inset-right)); width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--tint); background: var(--bar); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); box-shadow: 0 2px 14px rgba(0, 0, 0, .18); }
+.radar-card.expanded { position: fixed; inset: 0; z-index: 50; height: auto; border-radius: 0; background: var(--bg); }
+.radar-card.expanded .card-title, body.radar-expanded .tabbar { display: none; }
+body.radar-expanded .radar-panel { z-index: 50; }
+.radar-card.expanded #map { top: 0; }
+.radar-card.expanded #map .leaflet-top { top: var(--safe-t); }
+.radar-card.expanded .map-btn { top: calc(var(--safe-t) + 10px); }
+.radar-card.expanded .radar-controls { bottom: calc(var(--safe-b) + 20px); }
 .map-error { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--label-2); }
 .radar-controls { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: 28px; max-width: 520px; margin: auto; padding: 12px 14px; border-radius: 22px; background: var(--bar); -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6); box-shadow: 0 6px 28px rgba(0, 0, 0, .2); display: grid; gap: 10px; }
 .scrub { display: flex; align-items: center; gap: 12px; }
@@ -278,6 +286,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
     .radar-card { position: relative; inset: auto; height: 520px; background: var(--material); }
     .radar-card .card-title { display: flex; height: 44px; padding: 0 16px; }
     #map { top: 44px; }
+    .map-btn { top: 54px; }
     #map .leaflet-top { top: 0; }
     .radar-panel footer { display: block; }
     .forecast-panel > footer { display: none; }
@@ -334,6 +343,8 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
     <symbol id="i-gauge" viewBox="0 0 24 24"><g class="ui"><path d="M5.500 18.500a9 9 0 1 1 13 0M12 13l4-5"/></g></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><g class="ui"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></g></symbol>
     <symbol id="i-sunset" viewBox="0 0 24 24"><g class="ui"><path d="M2 18h20M7 18a5 5 0 0 1 10 0M12 3v6M9.500 5.500 12 3l2.500 2.500M4 10.500l1.500 1.500M20 10.500 18.500 12M6 21.500h12"/></g></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><g class="ui"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5"/></g></symbol>
+    <symbol id="i-collapse" viewBox="0 0 24 24"><g class="ui"><path d="M20 10h-6V4M4 14h6v6M14 10l6.5-6.5M10 14l-6.5 6.5"/></g></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7.500 4.500v15l12-7.500z" fill="currentColor" stroke="currentColor" stroke-width="1.500" stroke-linejoin="round"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></symbol>
 </svg>
@@ -352,7 +363,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
     </form>
     <p class="search-message" id="search-message" role="status" hidden></p>
     <ul class="group"><li>
-        <button class="place" id="my-location" type="button"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg><span>My Location</span><svg class="icon check" aria-hidden="true"><use href="#i-check"/></svg></button>
+        <button class="place" id="my-location" type="button"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg><span>My Location<small id="my-location-name" hidden></small></span><svg class="icon check" aria-hidden="true"><use href="#i-check"/></svg></button>
     </li></ul>
     <section>
         <h3 class="section-label">Recent</h3>
@@ -363,7 +374,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
 <main>
     <section class="panel forecast-panel" aria-label="Forecast">
         <div class="hero">
-            <h1 id="current-location">Humble</h1>
+            <h1 id="current-location">Washington D.C.</h1>
             <p class="hero-region" id="current-region"></p>
             <div id="current-summary" hidden>
                 <div class="hero-temp" id="current-temp"></div>
@@ -391,6 +402,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
         <div class="card radar-card">
             <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg>Weather Radar</h2>
             <div id="map"><p class="map-error" id="map-error" hidden>The map couldn’t load. Check your connection and reload.</p></div>
+            <button class="map-btn" id="fullscreen" type="button" aria-label="Full screen radar" aria-pressed="false"><svg class="icon"><use href="#i-expand"/></svg></button>
             <div class="radar-controls">
                 <div class="scrub">
                     <button class="play" id="play" type="button" aria-label="Play radar" disabled><svg class="icon"><use href="#i-play"/></svg></button>
@@ -463,6 +475,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
 <template id="credits">
     <span>Weather and geocoding by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></span>
     <span>Radar by <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer</a></span>
+    <span>Place names by <a href="https://nominatim.org/" target="_blank" rel="noopener noreferrer">Nominatim</a></span>
     <span>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></span>
     <span>Maps powered by <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a></span>
 </template>
@@ -542,7 +555,7 @@ const localDate = iso => { const [y, m, d] = iso.split('-').map(Number); return 
 const dayName = (i, weekday) => i === 0 ? 'Today' : i === 1 && weekday === 'long' ? 'Tomorrow' : localDate(weather.daily.time[i]).toLocaleDateString('en-US', { weekday });
 
 /* ---------- Locations ---------- */
-const DEFAULT_LOCATION = { lat: 29.99883, lon: -95.26216, name: 'Humble, Texas, United States' };
+const DEFAULT_LOCATION = { lat: 38.89511, lon: -77.03637, name: 'Washington D.C., District of Columbia, United States' };
 let place = DEFAULT_LOCATION;
 let recents = [];
 let weather = null;
@@ -642,8 +655,29 @@ function locate(initial) {
     if (initial) $('current-location').textContent = 'Finding your location…';
     else message('Finding your location…');
     navigator.geolocation.getCurrentPosition(({ coords }) => {
-        if (request === placeRequest) selectPlace({ lat: coords.latitude, lon: coords.longitude, name: 'My Location', mine: true }, initial);
+        if (request !== placeRequest) return;
+        const location = { lat: coords.latitude, lon: coords.longitude, name: 'My Location', mine: true };
+        selectPlace(location, initial);
+        nameMyLocation(location);
     }, fail, { enableHighAccuracy: false, maximumAge: 300000, timeout: 8000 });
+}
+
+// Look up the town for "My Location" with OpenStreetMap's Nominatim. Coordinates are
+// rounded to about 1 km first: enough to name the town without sending an exact position.
+async function nameMyLocation(location) {
+    try {
+        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${location.lat.toFixed(2)}&lon=${location.lon.toFixed(2)}`);
+        if (!response.ok) throw new Error(`Reverse geocoding returned ${response.status}`);
+        const address = (await response.json()).address || {};
+        const town = address.city || address.town || address.village || address.hamlet || address.municipality || address.county;
+        location.label = [town, address.state || address.region, town ? null : address.country].filter(Boolean).join(', ');
+    } catch (error) {
+        console.error('Reverse geocoding error:', error);
+    }
+    if (!location.label) return;
+    $('my-location-name').textContent = location.label;
+    $('my-location-name').hidden = false;
+    if (place === location) $('current-region').textContent = location.label;
 }
 
 /* ---------- Weather ---------- */
@@ -658,7 +692,7 @@ async function loadWeather() {
     const target = place;
     const [city, region] = splitName(target.name);
     $('current-location').textContent = city;
-    $('current-region').textContent = region;
+    $('current-region').textContent = target.mine ? target.label || '' : region;
     weather = null;
     weatherState('loading');
     try {
@@ -876,6 +910,40 @@ function setPlaying(on) {
     if (on) showFrame((frameIndex + 1) % frames.length);
 }
 
+/* ---------- Radar full screen ---------- */
+// Uses the Fullscreen API where an element can go full screen; elsewhere
+// (iPhone Safari) the radar card is pinned over the whole viewport instead.
+const radarCard = document.querySelector('.radar-card');
+const fullscreenElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+
+function setExpanded(on) {
+    radarCard.classList.toggle('expanded', on);
+    $('fullscreen').setAttribute('aria-pressed', on);
+    $('fullscreen').setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen radar');
+    $('fullscreen').querySelector('use').setAttribute('href', on ? '#i-collapse' : '#i-expand');
+    document.body.classList.toggle('radar-expanded', on);
+    document.body.style.overflow = on ? 'hidden' : '';
+}
+
+async function toggleFullscreen() {
+    const on = !radarCard.classList.contains('expanded');
+    if (!on) {
+        if (fullscreenElement()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        setExpanded(false);
+        return;
+    }
+    setExpanded(true);
+    const request = radarCard.requestFullscreen || radarCard.webkitRequestFullscreen;
+    try { await request?.call(radarCard); } catch { /* not allowed here: keep the in-page version */ }
+}
+
+['fullscreenchange', 'webkitfullscreenchange'].forEach(type => document.addEventListener(type, () => {
+    if (!fullscreenElement() && radarCard.classList.contains('expanded')) setExpanded(false);
+}));
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && radarCard.classList.contains('expanded') && !fullscreenElement()) setExpanded(false);
+});
+
 /* ---------- Navigation and sheets ---------- */
 function setView(view) {
     document.body.dataset.view = view;
@@ -940,6 +1008,7 @@ $('days').addEventListener('click', event => {
     if (day) showDay(Number(day.dataset.day));
 });
 $('play').addEventListener('click', () => setPlaying(!playing));
+$('fullscreen').addEventListener('click', toggleFullscreen);
 $('timeline').addEventListener('input', () => { setPlaying(false); showFrame(Math.min(Number($('timeline').value), frames.length - 1)); });
 $('radar-range').addEventListener('change', setRadarRange);
 $('opacity').addEventListener('input', () => {

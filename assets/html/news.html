@@ -130,7 +130,7 @@
     .tile { flex: 0 0 auto; display: grid; place-items: center; color: #fff; font-weight: 700; }
     .tile.small { width: 18px; height: 18px; border-radius: 5px; font-size: 10px; }
     .tile.row { width: 30px; height: 30px; border-radius: 7px; font-size: 15px; }
-    .time-meta { margin-top: 8px; color: var(--secondary); font-size: 13px; letter-spacing: -.08px; }
+    .time-meta { display: block; margin-top: 8px; color: var(--secondary); font-size: 13px; letter-spacing: -.08px; }
 
     /* Lists */
     .section-header { display: flex; align-items: baseline; justify-content: space-between; padding: 26px 4px 8px; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: .35px; }
@@ -520,7 +520,12 @@
         refreshFeeds();
       }
       function parseDate(value) {
-        const parsed = new Date(value || "");
+        // rss2json gives times as UTC without a zone ("2026-12-03 21:55:01"), which
+        // browsers would read as local time; mark them as UTC. Feed dates parsed
+        // directly keep their own offsets.
+        const text = String(value || "").trim();
+        const utc = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?::\d{2})?$/.test(text) ? `${text.replace(" ", "T")}Z` : text;
+        const parsed = new Date(utc);
         return Number.isNaN(parsed.getTime()) ? null : parsed;
       }
       function relativeTime(value) {
@@ -532,6 +537,20 @@
         if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
         if (minutes < 10080) return `${Math.floor(minutes / 1440)}d ago`;
         return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date);
+      }
+      function fullTime(value) {
+        const date = parseDate(value);
+        return date ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date) : "";
+      }
+      // A <time> showing "3h ago" with the exact publish time on hover and for screen readers.
+      function timeMeta(value, exact = false) {
+        const date = parseDate(value);
+        const node = element("time", "time-meta", date ? (exact ? `${relativeTime(value)} · ${fullTime(value)}` : relativeTime(value)) : "");
+        if (date) {
+          node.dateTime = date.toISOString();
+          node.title = `Published ${fullTime(value)}`;
+        }
+        return node;
       }
       function plainText(html) {
         const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
@@ -545,7 +564,8 @@
         const enclosure = item.enclosure && (item.enclosure.thumbnail || item.enclosure.link || item.enclosure.url);
         const content = item.content || item.description || "";
         const parsed = new DOMParser().parseFromString(String(content), "text/html");
-        const imageNode = parsed.querySelector("img[src]");
+        const imageNode = [...parsed.querySelectorAll("img[src]")].find(node =>
+          node.getAttribute("width") !== "1" && node.getAttribute("height") !== "1" && !/pixel|tracking|feedburner|\/stats\?/i.test(node.getAttribute("src")));
         const enclosureType = item.enclosure && item.enclosure.type;
         const enclosureImage = enclosureType && enclosureType.startsWith("image/") ? enclosure : "";
         const image = safeUrl(item.thumbnail || item.image || enclosureImage || (imageNode && imageNode.getAttribute("src")) || "");
@@ -603,25 +623,84 @@
         return state.articles.filter(article => (state.selected === "all" || article.feedId === state.selected) &&
           (!state.query || `${article.title} ${article.summary} ${article.source}`.toLowerCase().includes(state.query.toLowerCase())));
       }
-      function imageFor(article, className) {
+      // Story images. When a feed item has no picture, ask the reader service for just the
+      // page's og:image tag (a few hundred bytes, under a second) instead of the whole article.
+      // Results persist in localStorage so a story is only looked up once.
+      const IMAGE_CACHE_KEY = "personal-news-images-v1";
+      const IMAGE_CACHE_LIMIT = 400;
+      const IMAGE_LOOKUP_LIMIT = 4;
+      const imageCache = (() => {
+        try {
+          const stored = JSON.parse(localStorage.getItem(IMAGE_CACHE_KEY));
+          return new Map(Array.isArray(stored) ? stored : []);
+        } catch { return new Map(); }
+      })();
+      const imageLookups = new Map();
+      const imageQueue = [];
+      let activeImageLookups = 0;
+      let imageCacheSaveTimer = 0;
+      function rememberImage(url, image) {
+        imageCache.delete(url);
+        imageCache.set(url, image);
+        while (imageCache.size > IMAGE_CACHE_LIMIT) imageCache.delete(imageCache.keys().next().value);
+        clearTimeout(imageCacheSaveTimer);
+        imageCacheSaveTimer = setTimeout(() => {
+          try { localStorage.setItem(IMAGE_CACHE_KEY, JSON.stringify([...imageCache])); } catch { /* Storage full or unavailable. */ }
+        }, 500);
+      }
+      function runImageQueue() {
+        while (activeImageLookups < IMAGE_LOOKUP_LIMIT && imageQueue.length) {
+          const job = imageQueue.shift();
+          activeImageLookups++;
+          job().finally(() => { activeImageLookups--; runImageQueue(); });
+        }
+      }
+      async function fetchArticleImage(article) {
+        const target = new URL(article.url);
+        const host = target.hostname.toLowerCase();
+        if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return "";
+        const response = await fetch(`https://r.jina.ai/${target.href}`, {
+          headers: { "X-Return-Format": "html", "X-Target-Selector": 'meta[property="og:image"], meta[name="twitter:image"]' },
+          signal: AbortSignal.timeout(10000)
+        });
+        if (!response.ok) throw new Error(`Image lookup returned ${response.status}`);
+        const doc = new DOMParser().parseFromString(await response.text(), "text/html");
+        const content = doc.querySelector('meta[property="og:image"]')?.content || doc.querySelector('meta[name="twitter:image"]')?.content || "";
+        try { return content ? safeUrl(new URL(content, target).href) : ""; } catch { return ""; }
+      }
+      function lookupArticleImage(article) {
+        if (imageCache.has(article.url)) return Promise.resolve(imageCache.get(article.url));
+        if (!imageLookups.has(article.url)) {
+          imageLookups.set(article.url, new Promise(resolve => {
+            imageQueue.push(() => fetchArticleImage(article).then(image => {
+              rememberImage(article.url, image);
+              resolve(image);
+            }, () => {
+              imageLookups.delete(article.url); // A failed lookup (timeout, rate limit) may be retried later.
+              resolve("");
+            }));
+            runImageQueue();
+          }));
+        }
+        return imageLookups.get(article.url);
+      }
+      function imageFor(article, className, priority = false) {
         const image = element("img", className);
-        image.alt = ""; image.loading = "lazy"; image.decoding = "async";
+        image.alt = ""; image.decoding = "async";
+        if (priority) image.fetchPriority = "high"; else image.loading = "lazy";
         const tried = new Set();
         const fallbackCandidates = [article.fallbackImage, article.sourceIcon, faviconUrl(article.url)].filter(Boolean);
         let resolving = false;
         const tryNextImage = async () => {
           if (resolving) return;
           resolving = true;
-          try {
-            const fullArticle = await getArticleData(article);
-            const headlineImage = fullArticle.image;
-            if (headlineImage && !tried.has(headlineImage)) {
-              tried.add(headlineImage);
-              image.src = headlineImage;
-              resolving = false;
-              return;
-            }
-          } catch { /* Continue to the source icon when the article cannot be read. */ }
+          const headlineImage = await lookupArticleImage(article);
+          if (headlineImage && !tried.has(headlineImage)) {
+            tried.add(headlineImage);
+            image.src = headlineImage;
+            resolving = false;
+            return;
+          }
           const fallback = fallbackCandidates.find(candidate => !tried.has(candidate));
           if (fallback) {
             tried.add(fallback);
@@ -632,7 +711,7 @@
           resolving = false;
         };
         image.addEventListener("error", tryNextImage);
-        const primaryImage = safeUrl(article.image);
+        const primaryImage = safeUrl(article.image) || imageCache.get(article.url);
         if (primaryImage) {
           tried.add(primaryImage);
           image.src = primaryImage;
@@ -641,7 +720,7 @@
             if (!entries.some(entry => entry.isIntersecting)) return;
             observer.disconnect();
             tryNextImage();
-          }, { rootMargin: "240px" });
+          }, { rootMargin: "800px 0px" });
           observer.observe(image);
         } else {
           tryNextImage();
@@ -710,8 +789,7 @@
 
       function appendArticleHeader(article) {
         elements.articleContent.append(sourceMeta(article), element("h2", "article-title", article.title));
-        const time = relativeTime(article.date);
-        if (time) elements.articleContent.append(element("div", "time-meta", time));
+        if (parseDate(article.date)) elements.articleContent.append(timeMeta(article.date, true));
       }
       function appendMainImage(url) {
         const safeImage = safeUrl(url);
@@ -740,7 +818,7 @@
         currentArticle = article;
         elements.articleContent.replaceChildren();
         appendArticleHeader(article);
-        appendMainImage(article.image);
+        appendMainImage(article.image || imageCache.get(article.url));
         const loading = element("div", "loading");
         loading.append(element("div", "activity"), element("span", "", "Loading article…"));
         elements.articleContent.append(loading);
@@ -751,14 +829,14 @@
           if (requestId !== articleRequestId || !elements.articleDialog.open) return;
           elements.articleContent.replaceChildren();
           appendArticleHeader(article);
-          appendMainImage(fullArticle.image || article.image);
+          appendMainImage(article.image || imageCache.get(article.url) || fullArticle.image);
           appendArticleText(fullArticle.paragraphs);
           appendOriginalLink(article);
         } catch (error) {
           if (requestId !== articleRequestId || !elements.articleDialog.open) return;
           elements.articleContent.replaceChildren();
           appendArticleHeader(article);
-          appendMainImage(article.image);
+          appendMainImage(article.image || imageCache.get(article.url));
           if (article.summary) appendArticleText([article.summary]);
           elements.articleContent.append(element("p", "article-message", error.message || "Full article text could not be retrieved."));
           appendOriginalLink(article);
@@ -788,11 +866,11 @@
         }
         const [lead, ...rest] = articles;
         const leadCard = element("article", "lead-card");
-        leadCard.append(imageFor(lead, "lead-image"));
+        leadCard.append(imageFor(lead, "lead-image", true));
         const leadBody = element("div", "lead-body");
         leadBody.append(sourceMeta(lead), element("h2", "", lead.title));
         if (lead.summary) leadBody.append(element("p", "", lead.summary));
-        leadBody.append(element("div", "time-meta", relativeTime(lead.date)));
+        leadBody.append(timeMeta(lead.date));
         leadCard.append(leadBody);
         bindActivate(leadCard, () => openArticle(lead));
         elements.articleArea.append(leadCard);
@@ -804,7 +882,7 @@
             const copy = element("div", "story-copy");
             copy.append(sourceMeta(article), element("h3", "", article.title));
             if (article.summary) copy.append(element("p", "", article.summary));
-            copy.append(element("div", "time-meta", relativeTime(article.date)));
+            copy.append(timeMeta(article.date));
             row.append(copy, imageFor(article, "story-thumb"));
             bindActivate(row, () => openArticle(article));
             group.append(row);
