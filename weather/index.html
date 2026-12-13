@@ -8,7 +8,7 @@ Layout:
 - Below 900px: one view at a time, switched with the bottom tab bar.
 - 900px and up: locations sidebar beside a dashboard showing everything.
 
-PWA: serve over HTTPS with manifest.json and sw.js alongside this file.
+PWA: serve over HTTPS with manifest.json, sw.js and icons alongside this file (scope /weather/).
 Bump CACHE_NAME in sw.js when changing this page, because it is served cache-first.
 -->
 <html lang="en">
@@ -22,8 +22,8 @@ Bump CACHE_NAME in sw.js when changing this page, because it is served cache-fir
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Super Weather Smasher: current conditions, 12-day forecast, and radar map">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/svg+xml" href="weather-icon.svg">
-<link rel="apple-touch-icon" href="weather-icon-192.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Super Weather Smasher</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -1023,7 +1023,7 @@ new ResizeObserver(([entry]) => { if (entry.contentRect.width && entry.contentRe
 locate(true);
 
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(error => console.log('SW registration failed: ', error));
+    navigator.serviceWorker.register('sw.js').catch(error => console.log('SW registration failed: ', error));
 }
 let installPrompt = null;
 addEventListener('beforeinstallprompt', event => {

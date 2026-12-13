@@ -1,19 +1,21 @@
 {
+  "id": "/weather/",
   "name": "Super Weather Smasher",
   "short_name": "Weather Smasher",
   "description": "Super Weather Smasher: current conditions, 12-day forecast, and radar map",
-  "start_url": "/weather.html",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#1d62ad",
   "theme_color": "#1d62ad",
   "icons": [
     {
-      "src": "weather-icon-192.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "weather-icon-512.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
