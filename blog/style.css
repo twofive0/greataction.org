@@ -1,7 +1,14 @@
-
-.domine-text {
-  font-family: "Domine", serif;
-  font-optical-sizing: auto;
-  font-weight: <weight>;
+body {
+  font-family: "Special Elite", system-ui;
+  font-weight: 400;
   font-style: normal;
+  background-color: #e0d9af;
 }
+
+  .flex-container {
+    display: flex;
+    gap: 20px;
+  }
+  .column-two {
+    flex: 1; /* Makes all columns equal width */
+  }
