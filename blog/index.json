@@ -3,12 +3,12 @@
         "title": "Me and a Notepad",
         "description": "Blogging software is a WIP.",
         "date": "2024-06-06",
-        "url": "/blog/1.md"
+        "url": "1.md"
     },
         {
         "title": "Blog Entry 2",
         "description": "Just checking to see if this works as an array",
         "date": "2024-06-06",
-        "url": "/blog/2.md"
+        "url": "2.md"
     }
 ]

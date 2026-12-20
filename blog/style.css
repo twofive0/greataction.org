@@ -5,10 +5,61 @@ body {
   background-color: #e0d9af;
 }
 
-  .flex-container {
-    display: flex;
-    gap: 20px;
+.flex-container {
+  display: flex;
+  gap: 20px;
+}
+.column-one {
+  padding: 20px;
+  min-width: 200px;
+}
+
+.column-two {
+  flex: 1;
+  padding: 20px;
+}
+
+.menu-title {
+  font-size: 1.5em;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+.header {
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.blog-title {
+  font-size: 2em;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
+a {
+  color: #000;
+  text-decoration: none;
+}
+
+.blog-date {
+  font-size: 1.2em;
+  color: #666;
+  margin-bottom: 20px;
+}
+
+.blog-content {
+  font-size: 1.1em;
+  line-height: 1.6;
+}
+
+/* Hidden by default on small screens */
+.desktop-only {
+  display: none;
+}
+
+/* Shown on viewports 768px and wider */
+@media (min-width: 768px) {
+  .desktop-only {
+    display: block; /* Use flex, grid, or inline depending on your layout */
   }
-  .column-two {
-    flex: 1; /* Makes all columns equal width */
-  }
+}

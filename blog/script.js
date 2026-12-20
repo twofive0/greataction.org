@@ -1,6 +1,7 @@
 $(document).ready(async function () {
   window.globals = window.globals || {};
-  window.globals.webroot = "http://localhost:8000/blog/";
+  //window.globals.webroot = "http://localhost:8000/blog/";
+  window.globals.webroot = "https://greataction.org/blog/";
 
   async function getData() {
     const url = globals.webroot + "index.json";
@@ -36,7 +37,8 @@ $(document).ready(async function () {
       const postElement = document.createElement("div");
       postElement.classList.add("post");
 
-      const titleElement = document.createElement("h2");
+      const titleElement = document.createElement("a");
+      titleElement.href = "#" + post.url;
       titleElement.textContent = post.title;
       postElement.appendChild(titleElement);
 
@@ -44,33 +46,29 @@ $(document).ready(async function () {
     }
   }
 
-  function addPosts() {
+  async function addPosts() {
     for (const post of globals.index) {
-      const postElement = document.createElement("div");
-      postElement.classList.add("post");
-
-      const titleElement = document.createElement("h2");
-      titleElement.textContent = post.title;
-      postElement.appendChild(titleElement);
-
-      const descriptionElement = document.createElement("p");
-      descriptionElement.textContent = post.description;
-      postElement.appendChild(descriptionElement);
-
-      const dateElement = document.createElement("p");
-      dateElement.textContent = post.date;
-      postElement.appendChild(dateElement);
-
-      const contentElement = document.createElement("div");
-      contentElement.classList.add("post-content");
-      postElement.appendChild(contentElement);
-
-      $(".column-two").append(postElement);
-
-      getPostContent(post.url).then((content) => {
-        contentElement.innerHTML = marked.parse(content);
-      });
+      const content = await getPostContent(post.url);
+      $('.column-two').append(getPostHTML(post.title, post.description, post.date, content, post.url));
     }
+  }
+
+  function getPostHTML(title, description, date, content, url) {
+  
+    const rawHtml = marked.parse(content);
+
+    html_text = `<div id="${url}">
+        <div class="blog-title">${title}</div>
+        <div class="blog-date">${date}</div>
+        <div class="blog-content">
+          <p>
+            ${rawHtml}
+          </p>
+        </div>
+      </div>`;
+    
+    return html_text;
+
   }
 
   window.globals.index = await getData();
