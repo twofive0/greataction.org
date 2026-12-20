@@ -1,14 +1,14 @@
 [
     {
+        "title": "A Honky Tonk Man, A Honky Tonk Band",
+        "description": "A Honky Tonk Man, A Honky Tonk Band",
+        "date": "December 20, 2026",
+        "url": "2.md"
+    },
+    {
         "title": "Me and a Notepad",
         "description": "Blogging software is a WIP.",
-        "date": "2024-06-06",
+        "date": "December 19, 2026",
         "url": "1.md"
-    },
-        {
-        "title": "Blog Entry 2",
-        "description": "Just checking to see if this works as an array",
-        "date": "2024-06-06",
-        "url": "2.md"
     }
 ]

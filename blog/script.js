@@ -1,7 +1,7 @@
 $(document).ready(async function () {
   window.globals = window.globals || {};
-  //window.globals.webroot = "http://localhost:8000/blog/";
-  window.globals.webroot = "https://greataction.org/blog/";
+  window.globals.webroot = "http://localhost:8000/blog/";
+  //window.globals.webroot = "https://greataction.org/blog/";
 
   async function getData() {
     const url = globals.webroot + "index.json";
