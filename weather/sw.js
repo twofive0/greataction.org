@@ -1,6 +1,6 @@
 // Service worker for the Weather Smasher PWA (scope: /weather/).
 // Bump CACHE_NAME when changing the page, because it is served cache-first.
-const CACHE_NAME = 'weather-app-v6';
+const CACHE_NAME = 'weather-app-v7';
 const urlsToCache = [
   './',
   './manifest.json',

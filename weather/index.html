@@ -257,6 +257,8 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
 .row { min-height: 54px; padding: 9px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
 .row dd { color: var(--label-2); font-variant-numeric: tabular-nums; }
 .row button { color: var(--tint); min-height: 36px; }
+.row button:disabled { color: var(--label-2); cursor: default; }
+.row small { display: block; font-size: .86rem; color: var(--label-2); }
 .day-summary { display: flex; align-items: center; justify-content: center; gap: 16px; }
 .day-summary .icon { width: 64px; height: 64px; }
 .day-summary strong { display: block; font-size: 1.3rem; font-weight: 600; }
@@ -468,6 +470,13 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
                 </fieldset></li>
             </ul>
         </section>
+        <section><h3 class="section-label">Default location</h3>
+            <ul class="group">
+                <li class="row"><span>Opens to<small id="default-name"></small></span><button id="clear-default" type="button" hidden>Clear</button></li>
+                <li class="row"><button id="default-mine" type="button">Use My Location</button><small id="default-mine-note" hidden></small></li>
+                <li class="row" id="default-place-row" hidden><button id="default-place" type="button"></button></li>
+            </ul>
+        </section>
         <div class="group" id="install-group" hidden><div class="row"><span>Install on this device</span><button id="install" type="button">Install</button></div></div>
     </form>
 </dialog>
@@ -516,7 +525,8 @@ const SETTINGS = {
 const settings = {};
 const store = {
     get(key) { try { return localStorage.getItem(key); } catch { return null; } },
-    set(key, value) { try { localStorage.setItem(key, value); } catch { /* storage unavailable */ } }
+    set(key, value) { try { localStorage.setItem(key, value); } catch { /* storage unavailable */ } },
+    remove(key) { try { localStorage.removeItem(key); } catch { /* storage unavailable */ } }
 };
 
 function applyTheme() {
@@ -577,7 +587,69 @@ function loadRecents() {
     renderRecents();
 }
 
+/* ---------- Default location ----------
+   Saved as {mine: true} to open on the device's location, or as a searched place. */
+let defaultPlace = null;
+let geoBlocked = !navigator.geolocation;
+
+function loadDefault() {
+    try {
+        const saved = JSON.parse(store.get('defaultLocation') || 'null');
+        if (saved?.mine) defaultPlace = { mine: true };
+        else if (saved && typeof saved.name === 'string' && Number.isFinite(saved.lat) && Number.isFinite(saved.lon)) {
+            defaultPlace = { lat: saved.lat, lon: saved.lon, name: saved.name };
+        }
+    } catch { defaultPlace = null; }
+}
+
+function setDefault(value) {
+    defaultPlace = value;
+    if (value) store.set('defaultLocation', JSON.stringify(value));
+    else store.remove('defaultLocation');
+    renderDefault();
+}
+
+function renderDefault() {
+    $('default-name').textContent = defaultPlace?.mine ? 'My Location'
+        : defaultPlace ? defaultPlace.name
+        : 'Not set: your location if allowed, otherwise Washington D.C.';
+    $('clear-default').hidden = !defaultPlace;
+    $('default-mine').disabled = geoBlocked || Boolean(defaultPlace?.mine);
+    $('default-mine-note').hidden = !geoBlocked;
+    $('default-mine-note').textContent = navigator.geolocation
+        ? 'Location access is blocked for this site. Allow it in your browser to use this.'
+        : 'This browser can’t share your location.';
+    const canSave = !place.mine && !(defaultPlace && !defaultPlace.mine && samePlace(defaultPlace, place));
+    $('default-place-row').hidden = !canSave;
+    $('default-place').textContent = `Use ${splitName(place.name)[0]}`;
+}
+
+// Only offer "My Location" while the browser allows it, and follow later permission changes.
+async function watchLocationPermission() {
+    if (!navigator.geolocation || !navigator.permissions?.query) return;
+    try {
+        const status = await navigator.permissions.query({ name: 'geolocation' });
+        const update = () => { geoBlocked = status.state === 'denied'; renderDefault(); };
+        status.addEventListener('change', update);
+        update();
+    } catch { /* permission state unknown: asking on click still works */ }
+}
+
+// Ask for location first, so the default is only saved if the browser allows it.
+function useMyLocationByDefault() {
+    if (!navigator.geolocation) return;
+    $('default-mine').disabled = true;
+    navigator.geolocation.getCurrentPosition(() => {
+        geoBlocked = false;
+        setDefault({ mine: true });
+    }, error => {
+        if (error.code === error.PERMISSION_DENIED) geoBlocked = true;
+        renderDefault();
+    }, { enableHighAccuracy: false, maximumAge: 300000, timeout: 8000 });
+}
+
 function renderRecents() {
+    renderDefault();
     const list = $('recent-locations');
     list.replaceChildren();
     $('my-location').toggleAttribute('aria-current', Boolean(place.mine));
@@ -987,7 +1059,9 @@ function setupSheet(sheet) {
 /* ---------- Start ---------- */
 document.querySelectorAll('footer').forEach(f => f.append($('credits').content.cloneNode(true)));
 loadSettings();
+loadDefault();
 loadRecents();
+watchLocationPermission();
 document.querySelectorAll('dialog').forEach(setupSheet);
 document.querySelectorAll('[data-tab]').forEach(tab => tab.addEventListener('click', () => { setView(tab.dataset.tab); scrollTo(0, 0); }));
 document.querySelectorAll('[data-open-settings]').forEach(b => b.addEventListener('click', () => $('settings-sheet').showModal()));
@@ -1002,6 +1076,9 @@ darkQuery.addEventListener('change', applyTheme);
 wideQuery.addEventListener('change', () => setView(document.body.dataset.view));
 $('search-form').addEventListener('submit', search);
 $('my-location').addEventListener('click', () => locate(false));
+$('default-mine').addEventListener('click', useMyLocationByDefault);
+$('default-place').addEventListener('click', () => setDefault({ lat: place.lat, lon: place.lon, name: place.name }));
+$('clear-default').addEventListener('click', () => setDefault(null));
 $('retry').addEventListener('click', loadWeather);
 $('days').addEventListener('click', event => {
     const day = event.target.closest('[data-day]');
@@ -1020,7 +1097,12 @@ fillRange($('opacity'));
 fillRange($('timeline'));
 // The map is created the first time it is visible, and resized with its container.
 new ResizeObserver(([entry]) => { if (entry.contentRect.width && entry.contentRect.height) initMap(); }).observe($('map'));
-locate(true);
+if (defaultPlace && !defaultPlace.mine) {
+    placeRequest++;
+    selectPlace(defaultPlace, true);
+} else {
+    locate(true);
+}
 
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(error => console.log('SW registration failed: ', error));
