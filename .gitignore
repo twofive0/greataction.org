@@ -3,3 +3,6 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+
+# Secrets: keep out of git
+.env
