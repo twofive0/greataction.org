@@ -23,17 +23,24 @@ def client(tmp_path, monkeypatch):
         yield c
 
 
-def test_requires_token(client):
-    assert client.get("/api/blog/posts").status_code == 401
-    assert client.get("/api/blog/posts", headers={"Authorization": "Bearer nope"}).status_code == 401
-    assert client.get("/api/blog/posts", headers={"Authorization": TOKEN}).status_code == 401
-    assert client.delete("/api/blog/posts/1").status_code == 401
+def test_reads_are_public(client):
+    assert client.get("/api/blog/posts").status_code == 200
+    assert client.get("/api/blog/posts/1").status_code == 200
+
+
+def test_writes_require_token(client):
+    for headers in ({}, {"Authorization": "Bearer nope"}, {"Authorization": TOKEN}):
+        assert client.post("/api/blog/posts", json={"title": "x"}, headers=headers).status_code == 401
+        assert client.put("/api/blog/posts/1", json={"title": "x"}, headers=headers).status_code == 401
+        assert client.patch("/api/blog/posts/1", json={"title": "x"}, headers=headers).status_code == 401
+        assert client.delete("/api/blog/posts/1", headers=headers).status_code == 401
     assert (client.blog / "1.md").exists()
 
 
 def test_no_token_configured_fails_closed(client, monkeypatch):
     monkeypatch.delenv("BLOG_API_TOKEN")
-    assert client.get("/api/blog/posts", headers={"Authorization": "Bearer "}).status_code == 503
+    assert client.post("/api/blog/posts", json={"title": "x"}, headers={"Authorization": "Bearer "}).status_code == 503
+    assert client.get("/api/blog/posts").status_code == 200
 
 
 def test_list_and_get(client):
@@ -78,3 +85,10 @@ def test_static_site_and_secrets(client):
     assert client.get("/blog/index.json").status_code == 200
     for path in ("/.env", "/api.php", "/app.py", "/.git/config", "/requirements.txt"):
         assert client.get(path).status_code == 404, path
+
+
+def test_cors_on_reads_only(client):
+    r = client.get("/api/blog/posts", headers={"Origin": "http://localhost:8080"})
+    assert r.headers["Access-Control-Allow-Origin"] == "*"
+    r = client.post("/api/blog/posts", json={"title": "x"}, headers=AUTH)
+    assert "Access-Control-Allow-Origin" not in r.headers

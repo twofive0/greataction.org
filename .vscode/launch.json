@@ -5,10 +5,30 @@
     "version": "0.2.0",
     "configurations": [
         {
+            "name": "Python: Flask",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "flask",
+            "env": {
+                "FLASK_APP": "app.py",
+                "FLASK_DEBUG": "1",
+                "BLOG_API_TOKEN": "9d1fc4979309955ceb74c1ed636673b6f72735c6daf291f0260b4842aafb9f43"
+            },
+            "args": [
+                "run",
+                "--host", "127.0.0.1",
+                "--port", "8000",
+                "--no-debugger"
+            ],
+            "jinja": true,
+            "cwd": "${workspaceFolder}",
+            "justMyCode": true
+        },
+        {
             "type": "editor-browser",
             "request": "launch",
             "name": "Launch Integrated Browser against localhost",
-            "url": "http://localhost:8080",
+            "url": "http://localhost:8000/blog/",
             "webRoot": "${workspaceFolder}"
         }
     ]

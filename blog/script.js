@@ -1,10 +1,10 @@
 $(document).ready(async function () {
   window.globals = window.globals || {};
-  window.globals.webroot = "http://localhost:8000/blog/";
-  //window.globals.webroot = "https://greataction.org/blog/";
+  // Same origin as the page: works under the Flask dev server and in production.
+  window.globals.webroot = "/";
 
   async function getData() {
-    const url = globals.webroot + "index.json";
+    const url = globals.webroot + "api/blog/posts";
     try {
       const response = await fetch(url);
       if (!response.ok) {
@@ -18,7 +18,7 @@ $(document).ready(async function () {
     }
   }
   async function getPostContent(postUrl) {
-    const url = globals.webroot + postUrl;
+    const url = globals.webroot + "blog/" + postUrl;
     try {
       const response = await fetch(url);
       if (!response.ok) {

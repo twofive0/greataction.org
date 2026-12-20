@@ -5,7 +5,8 @@ managing blog posts. The blog itself stays file-based: posts are listed in
 blog/index.json and each post's body lives in its own markdown file, which is
 exactly what blog/script.js already reads.
 
-API (every request needs "Authorization: Bearer <token>"):
+API (GET is public; POST, PUT, PATCH and DELETE need
+"Authorization: Bearer <token>"):
 
     GET    /api/blog/posts          list posts (index order, newest first)
     GET    /api/blog/posts/<id>     one post, with its markdown content
@@ -69,6 +70,16 @@ def require_token(view):
         return view(*args, **kwargs)
 
     return wrapper
+
+
+@app.after_request
+def allow_public_reads(resp):
+    # Reads are public, so any origin (e.g. a dev server on another port) may
+    # fetch them. Writes get no CORS headers: browsers on other origins can't
+    # call them, though bearer-token clients like curl still can.
+    if request.method in ("GET", "HEAD"):
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+    return resp
 
 
 def error(status, message):
@@ -166,13 +177,11 @@ def get_json_body():
 # --------------------------------------------------------------------------
 
 @app.get("/api/blog/posts")
-@require_token
 def list_posts():
     return jsonify([serialize(e) for e in load_index()])
 
 
 @app.get("/api/blog/posts/<pid>")
-@require_token
 def get_post(pid):
     validate_id(pid)
     _, entry = find_post(load_index(), pid)
