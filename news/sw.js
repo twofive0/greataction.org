@@ -2,10 +2,11 @@
 // The app shell is fetched from the network first so updates show up right away,
 // and falls back to the cache when offline. Feed and article requests to other
 // origins are left alone.
-const CACHE_NAME = 'news-app-v1';
+const CACHE_NAME = 'news-app-v2';
 const urlsToCache = [
   './',
   './manifest.json',
+  './my-news-feeds.opml',
   './icon.svg',
   './icon-192.png',
   './icon-512.png'

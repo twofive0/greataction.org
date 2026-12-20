@@ -39,6 +39,26 @@
     .mast-meta { display: flex; align-items: center; gap: 12px; color: var(--muted); font: 11px "DM Mono", monospace; text-transform: uppercase; }
     .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 0 4px #137b7217; }
     main { padding: 34px 0 76px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .toolbar { display: flex; align-items: stretch; gap: 14px; margin-bottom: 34px; }
+    .search { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 54px; padding: 0 7px 0 16px; background: #fff; border: 1px solid #c8d1c8; border-radius: 4px; box-shadow: 6px 6px 0 #e7e9dc; color: var(--muted); }
+    .search:focus-within { border-color: var(--ink); }
+    .search svg { width: 19px; height: 19px; flex: none; }
+    .search input { flex: 1; min-width: 0; height: 52px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: 0; }
+    .search input::placeholder { color: var(--muted); opacity: 1; }
+    .search input::-webkit-search-cancel-button { cursor: pointer; }
+    .search button { flex: none; padding: 10px 16px; border: 0; border-radius: 3px; background: var(--ink); color: var(--paper); font: 500 11px "DM Mono", monospace; text-transform: uppercase; cursor: pointer; }
+    .search button:hover { background: var(--teal); }
+    .search button:focus-visible { outline: 3px solid var(--lime); outline-offset: 2px; }
+    .weather-badge { display: flex; align-items: center; gap: 11px; min-width: 210px; padding: 7px 18px 7px 13px; background: #d8eee4; border: 1px solid #b9d8c8; border-radius: 4px; color: var(--ink); text-decoration: none; transition: background-color 160ms ease; }
+    .weather-badge:hover { background: #cbe8da; }
+    .weather-badge:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+    .wb-icon { display: grid; width: 38px; aspect-ratio: 1; place-items: center; border-radius: 11px; background: #f6f7f2; color: var(--teal); flex: none; }
+    .wb-icon svg { width: 24px; height: 24px; }
+    .wb-temp { font-size: 27px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+    .wb-text { display: grid; gap: 3px; min-width: 0; }
+    .wb-place { overflow: hidden; font-size: 14px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+    .wb-desc { color: var(--teal); font: 10px "DM Mono", monospace; text-transform: uppercase; white-space: nowrap; }
     .hero { display: grid; grid-template-columns: minmax(0, .88fr) minmax(420px, 1.12fr); align-items: center; gap: clamp(32px, 6vw, 88px); min-height: 0; }
     .intro { padding: 8px 0 18px; }
     .kicker { display: flex; align-items: center; gap: 10px; margin-bottom: 25px; color: var(--teal); font: 11px "DM Mono", monospace; letter-spacing: 0; text-transform: uppercase; }
@@ -84,6 +104,9 @@
       .intro { padding-bottom: 0; }
       .banner-wrap { width: min(100%, 620px); margin-inline: auto; }
       .projects { margin-top: 38px; }
+      .toolbar { flex-wrap: wrap; }
+      .search { flex-basis: 100%; }
+      .weather-badge { flex: 1; }
     }
     @media (max-width: 520px) {
       .shell { width: calc(100% - 32px); }
@@ -121,6 +144,20 @@
     </header>
 
     <main>
+      <div class="toolbar">
+        <form class="search" action="https://duckduckgo.com/" method="get" role="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+          <label class="sr-only" for="search-q">Search the web with DuckDuckGo</label>
+          <input id="search-q" name="q" type="search" placeholder="Search with DuckDuckGo" autocomplete="off" enterkeyhint="search" required>
+          <button type="submit">Search</button>
+        </form>
+        <a class="weather-badge" id="weather-badge" href="weather/" aria-label="Open Greataction.org Weather">
+          <span class="wb-icon" id="wb-icon" aria-hidden="true"></span>
+          <span class="wb-temp" id="wb-temp" aria-hidden="true">–</span>
+          <span class="wb-text" aria-hidden="true"><span class="wb-place" id="wb-place">Weather</span><span class="wb-desc" id="wb-desc">Loading…</span></span>
+        </a>
+      </div>
+
       <section class="hero" aria-labelledby="page-title">
         <div class="intro">
           <div class="kicker">A little corner of the internet</div>
@@ -178,6 +215,103 @@
   </div>
 
   <script>
+    // Current weather badge. It reads the weather app's saved settings (same site, so the same
+    // localStorage): °F or °C, and the default location, chosen in the same order as the app:
+    // a place saved in Settings, "last used", or My Location, then the last place used, then
+    // Washington D.C. Unlike the app, this page never asks for location access: My Location
+    // is only used if the browser already allows it.
+    (() => {
+      const $ = id => document.getElementById(id);
+      const DC = { lat: 38.89511, lon: -77.03637, name: "Washington D.C., District of Columbia, United States" };
+      const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+      const valid = l => l && typeof l.name === "string" && Number.isFinite(l.lat) && Number.isFinite(l.lon);
+      let celsius = false;
+      try { celsius = localStorage.getItem("tempUnit") === "celsius"; } catch { /* storage blocked */ }
+
+      const ICONS = {
+        sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+        moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+        cloud: '<path d="M7 19a4.5 4.5 0 0 1-.4-8.98 6 6 0 0 1 11.6-.9A5 5 0 0 1 17.5 19z"/>',
+        fog: '<path d="M4 9h16M3 13h18M5 17h14"/>',
+        rain: '<path d="M7 15a4.5 4.5 0 0 1-.4-8.98 6 6 0 0 1 11.6-.9A5 5 0 0 1 17.5 15zM8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+        snow: '<path d="M7 15a4.5 4.5 0 0 1-.4-8.98 6 6 0 0 1 11.6-.9A5 5 0 0 1 17.5 15z"/><circle cx="8" cy="19" r=".6"/><circle cx="12" cy="20.5" r=".6"/><circle cx="16" cy="19" r=".6"/>',
+        storm: '<path d="M7 15a4.5 4.5 0 0 1-.4-8.98 6 6 0 0 1 11.6-.9A5 5 0 0 1 17.5 15zM12.5 15l-2 3.5h3l-2 3.5"/>'
+      };
+      // Open-Meteo weather codes, worded as in the weather app.
+      const CONDITIONS = {
+        0: ["Clear sky", "sun"], 1: ["Mainly clear", "sun"], 2: ["Partly cloudy", "cloud"], 3: ["Overcast", "cloud"],
+        45: ["Fog", "fog"], 48: ["Rime fog", "fog"], 51: ["Light drizzle", "rain"], 53: ["Drizzle", "rain"], 55: ["Dense drizzle", "rain"],
+        56: ["Freezing drizzle", "rain"], 57: ["Freezing drizzle", "rain"], 61: ["Slight rain", "rain"], 63: ["Rain", "rain"], 65: ["Heavy rain", "rain"],
+        66: ["Freezing rain", "rain"], 67: ["Freezing rain", "rain"], 71: ["Slight snow", "snow"], 73: ["Snow", "snow"], 75: ["Heavy snow", "snow"], 77: ["Snow grains", "snow"],
+        80: ["Rain showers", "rain"], 81: ["Rain showers", "rain"], 82: ["Violent showers", "storm"], 85: ["Snow showers", "snow"], 86: ["Snow showers", "snow"],
+        95: ["Thunderstorm", "storm"], 96: ["Thunderstorm, hail", "storm"], 99: ["Thunderstorm, hail", "storm"]
+      };
+      const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]}</svg>`;
+
+      function lastUsed() {
+        const last = read("lastLocation");
+        if (valid(last)) return last;
+        const recents = read("recentLocations");
+        return (Array.isArray(recents) && recents.find(valid)) || DC;
+      }
+
+      async function locationAllowed() {
+        if (!navigator.geolocation || !navigator.permissions?.query) return false;
+        try { return (await navigator.permissions.query({ name: "geolocation" })).state === "granted"; }
+        catch { return false; }
+      }
+
+      const myPosition = () => new Promise(resolve => navigator.geolocation.getCurrentPosition(
+        ({ coords }) => resolve({ lat: coords.latitude, lon: coords.longitude, name: "My Location", mine: true }),
+        () => resolve(null), { enableHighAccuracy: false, maximumAge: 600000, timeout: 8000 }));
+
+      async function pickPlace() {
+        const saved = read("defaultLocation");
+        if (valid(saved)) return saved;
+        if (saved?.last) return lastUsed();
+        // My Location: saved as the default, or the app's choice when nothing is saved.
+        if (await locationAllowed()) {
+          const here = await myPosition();
+          if (here) return here;
+        }
+        return lastUsed();
+      }
+
+      // Town name for My Location, with coordinates rounded to about 1 km, as in the app.
+      async function townName(place) {
+        try {
+          const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${place.lat.toFixed(2)}&lon=${place.lon.toFixed(2)}`);
+          const address = (await response.json()).address || {};
+          return address.city || address.town || address.village || address.hamlet || address.municipality || address.county || "My Location";
+        } catch { return "My Location"; }
+      }
+
+      async function show() {
+        const place = await pickPlace();
+        const city = place.mine ? await townName(place) : place.name.split(", ")[0];
+        const unit = celsius ? "celsius" : "fahrenheit";
+        try {
+          const response = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&current=temperature_2m,weather_code,is_day&temperature_unit=${unit}&timezone=auto`);
+          if (!response.ok) throw new Error(`Weather returned ${response.status}`);
+          const { current } = await response.json();
+          const [desc, kind] = CONDITIONS[current.weather_code] || ["Current weather", "cloud"];
+          const temp = `${Math.round(current.temperature_2m)}°`;
+          $("wb-icon").innerHTML = icon(kind === "sun" && current.is_day === 0 ? "moon" : kind);
+          $("wb-temp").textContent = temp;
+          $("wb-place").textContent = city;
+          $("wb-desc").textContent = desc;
+          $("weather-badge").setAttribute("aria-label", `${city}: ${temp}${celsius ? "C" : "F"}, ${desc}. Open Greataction.org Weather`);
+        } catch (error) {
+          console.error("Weather badge:", error);
+          $("wb-icon").innerHTML = icon("cloud");
+          $("wb-place").textContent = city;
+          $("wb-desc").textContent = "Open forecast";
+        }
+      }
+      $("wb-icon").innerHTML = icon("sun");
+      show();
+    })();
+
     (() => {
       const canvas = document.querySelector("#workbench");
       const context = canvas.getContext("2d");

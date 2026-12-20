@@ -381,7 +381,9 @@
       "use strict";
       const STORAGE_KEY = "personal-news-feeds-v1";
       const defaultFeeds = [{ id: "bbc-news", title: "BBC News", url: "https://feeds.bbci.co.uk/news/rss.xml" }];
-      const state = { feeds: loadFeeds(), articles: [], selected: "all", query: "", editing: false };
+      const DEFAULT_OPML_URL = "my-news-feeds.opml";
+      const storedFeeds = loadFeeds();
+      const state = { feeds: storedFeeds || defaultFeeds, articles: [], selected: "all", query: "", editing: false };
       let articleRequestId = 0;
       let currentArticle = null;
       const articleFetches = new Map();
@@ -424,8 +426,18 @@
       function loadFeeds() {
         try {
           const stored = JSON.parse(localStorage.getItem(STORAGE_KEY));
-          return Array.isArray(stored) && stored.length ? stored.filter(feed => feed && typeof feed.url === "string") : defaultFeeds;
-        } catch { return defaultFeeds; }
+          return Array.isArray(stored) && stored.length ? stored.filter(feed => feed && typeof feed.url === "string") : null;
+        } catch { return null; }
+      }
+      // With no saved sources yet, start from the feeds listed in my-news-feeds.opml.
+      // They are not saved until the reader changes their sources.
+      async function loadDefaultOpmlFeeds() {
+        try {
+          const response = await fetch(DEFAULT_OPML_URL, { cache: "no-cache" });
+          if (!response.ok) return;
+          const feeds = parseOpmlFeeds(await response.text());
+          if (feeds.length) state.feeds = feeds;
+        } catch { /* Keep the built-in default feed. */ }
       }
       function saveFeeds() {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.feeds)); } catch { /* Storage unavailable; keep feeds for this visit. */ }
@@ -957,15 +969,21 @@
         const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([opml], { type: "text/x-opml" })); link.download = "my-news-feeds.opml"; link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
       }
+      function parseOpmlFeeds(text) {
+        const xml = new DOMParser().parseFromString(text, "application/xml");
+        if (xml.querySelector("parsererror") || xml.documentElement.tagName.toLowerCase() !== "opml") throw new Error("Choose a valid OPML file.");
+        const seen = new Set();
+        return [...xml.querySelectorAll("outline[xmlUrl], outline[xmlurl]")].map(node => {
+          const url = safeUrl(node.getAttribute("xmlUrl") || node.getAttribute("xmlurl"));
+          if (!url || seen.has(url)) return null;
+          seen.add(url);
+          const imageUrl = safeUrl(node.getAttribute("feeder:imageUrl") || node.getAttributeNS("https://nononsenseapps.com/feeder", "imageUrl") || "") || faviconUrl(url);
+          return { id: crypto.randomUUID(), title: node.getAttribute("title") || node.getAttribute("text") || new URL(url).hostname, url, imageUrl };
+        }).filter(Boolean);
+      }
       async function importOpmlText(text) {
         try {
-          const xml = new DOMParser().parseFromString(text, "application/xml");
-          if (xml.querySelector("parsererror") || xml.documentElement.tagName.toLowerCase() !== "opml") throw new Error("Choose a valid OPML file.");
-          const imported = [...xml.querySelectorAll("outline[xmlUrl], outline[xmlurl]")].map(node => {
-            const url = safeUrl(node.getAttribute("xmlUrl") || node.getAttribute("xmlurl"));
-            const imageUrl = safeUrl(node.getAttribute("feeder:imageUrl") || node.getAttributeNS("https://nononsenseapps.com/feeder", "imageUrl") || "") || faviconUrl(url);
-            return url ? { id: crypto.randomUUID(), title: node.getAttribute("title") || node.getAttribute("text") || new URL(url).hostname, url, imageUrl } : null;
-          }).filter(Boolean);
+          const imported = parseOpmlFeeds(text);
           const existing = new Set(state.feeds.map(feed => feed.url));
           const unique = imported.filter(feed => !existing.has(feed.url));
           state.feeds.push(...unique); saveFeeds(); renderNav();
@@ -1089,7 +1107,10 @@
       };
       window.addEventListener("scroll", onScroll, { passive: true });
 
-      renderNav(); onScroll(); refreshFeeds();
+      (async () => {
+        if (!storedFeeds) await loadDefaultOpmlFeeds();
+        renderNav(); onScroll(); refreshFeeds();
+      })();
     })();
 
     if ("serviceWorker" in navigator) {

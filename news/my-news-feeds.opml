@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0" xmlns:feeder="https://nononsenseapps.com/feeder"><head><title>My News Feeds</title></head><body>
+    <outline text="BBC News" title="BBC News" type="rss" xmlUrl="https://feeds.bbci.co.uk/news/rss.xml"/>
+    <outline text="NPR News" title="NPR News" type="rss" xmlUrl="https://feeds.npr.org/1001/rss.xml"/>
+    <outline text="Techcrunch" title="Techcrunch" type="rss" xmlUrl="https://techcrunch.com/tag/rss/"/>
+    <outline text="Buzzfeed Entertainment" title="Buzzfeed Entertainment" type="rss" xmlUrl="https://www.buzzfeed.com/tvandmovies.xml"/>
+</body></opml>
