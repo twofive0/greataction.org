@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-Super Weather Smasher - single page weather app
+Greataction.org Weather - single page weather app
 
 Weather and geocoding: Open-Meteo. Radar: RainViewer. Map: Leaflet + OpenStreetMap.
 
@@ -15,16 +15,16 @@ Bump CACHE_NAME in sw.js when changing this page, because it is served cache-fir
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d62ad">
+<meta name="theme-color" content="#2650c8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Weather Smasher">
+<meta name="apple-mobile-web-app-title" content="GA Weather">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Super Weather Smasher: current conditions, 12-day forecast, and radar map">
+<meta name="description" content="Greataction.org Weather: current conditions, 12-day forecast, and radar map">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Super Weather Smasher</title>
+<title>Greataction.org Weather</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root {
@@ -38,15 +38,20 @@ Bump CACHE_NAME in sw.js when changing this page, because it is served cache-fir
     --bar: rgba(249, 249, 249, .84);
     --fill: rgba(118, 118, 128, .14);
     --segment: #fff;
-    --tint: #0068d9;
+    --tint: #4f46d8;
     --rain: #0071a8;
     --red: #c9241b;
     --cloud: #94aac1;
     --moon: #7b78d8;
     --sun: #ffb300;
-    --sky-a: #1d62ad;
-    --sky-b: #3d86c9;
-    --sky-c: #86bce4;
+    --sky-a: #2650c8;
+    --sky-b: #3b86dc;
+    --sky-c: #8fd6f2;
+    --glow: rgba(255, 250, 232, .62);
+    --sky: radial-gradient(circle at 86% 2%, var(--glow), transparent 30%), linear-gradient(160deg, var(--sky-a), var(--sky-b) 50%, var(--sky-c));
+    --edge: rgba(255, 255, 255, .6);
+    --shadow: 0 8px 30px rgba(16, 32, 96, .14);
+    --rounded: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
     --safe-t: env(safe-area-inset-top, 0px);
     --safe-b: env(safe-area-inset-bottom, 0px);
     --tabbar: calc(54px + var(--safe-b));
@@ -62,22 +67,38 @@ Bump CACHE_NAME in sw.js when changing this page, because it is served cache-fir
     --bar: rgba(24, 24, 27, .84);
     --fill: rgba(118, 118, 128, .28);
     --segment: #636366;
-    --tint: #4da3ff;
+    --tint: #a39bff;
     --rain: #73cff7;
     --red: #ff6961;
     --cloud: #d3dce6;
     --moon: #c9c7ff;
     --sun: #ffd60a;
-    --sky-a: #0b2545;
-    --sky-b: #14406d;
-    --sky-c: #235a87;
+    --sky-a: #0d1f52;
+    --sky-b: #173f7d;
+    --sky-c: #1f6a8f;
+    --glow: rgba(200, 225, 255, .16);
+    --edge: rgba(255, 255, 255, .09);
+    --shadow: 0 8px 30px rgba(0, 0, 0, .3);
 }
-:root[data-sky="gray"] { --sky-a: #45596d; --sky-b: #627a90; --sky-c: #9aacbb; }
-:root[data-sky="storm"] { --sky-a: #35414f; --sky-b: #4f5f70; --sky-c: #7d8b99; }
-:root[data-sky="night"] { --sky-a: #121c42; --sky-b: #2c3c73; --sky-c: #646fa6; }
-:root[data-theme="dark"][data-sky="gray"] { --sky-a: #1a242e; --sky-b: #2b3946; --sky-c: #3d4e5d; }
-:root[data-theme="dark"][data-sky="storm"] { --sky-a: #12181f; --sky-b: #212a34; --sky-c: #313c48; }
-:root[data-theme="dark"][data-sky="night"] { --sky-a: #060a1d; --sky-b: #111a3b; --sky-c: #222c57; }
+:root[data-sky="gray"] { --sky-a: #3f5468; --sky-b: #5f7a8f; --sky-c: #a3b7c2; --glow: rgba(255, 255, 255, .22); }
+:root[data-sky="storm"] { --sky-a: #2f3346; --sky-b: #4b5068; --sky-c: #7d8396; --glow: rgba(180, 170, 255, .18); }
+:root[data-sky="night"] { --sky-a: #17124a; --sky-b: #2f2b7c; --sky-c: #6a63b5; --glow: rgba(196, 190, 255, .35); }
+:root[data-theme="dark"][data-sky="gray"] { --sky-a: #18222c; --sky-b: #283744; --sky-c: #3a4c5a; --glow: rgba(255, 255, 255, .06); }
+:root[data-theme="dark"][data-sky="storm"] { --sky-a: #111320; --sky-b: #1f2233; --sky-c: #30344a; --glow: rgba(160, 150, 255, .1); }
+:root[data-theme="dark"][data-sky="night"] { --sky-a: #07061c; --sky-b: #14123d; --sky-c: #2a2763; --glow: rgba(170, 160, 255, .16); }
+
+/* Card accents: each card gets its own colour tile, like the glyph tiles in Settings and Health. */
+[data-kind="clock"] { --accent: #0a84ff; }
+[data-kind="calendar"] { --accent: #30b158; }
+[data-kind="map"] { --accent: #12a4b8; }
+[data-kind="temp"] { --accent: #ff8a00; }
+[data-kind="drop"] { --accent: #24a7e0; }
+[data-kind="wind"] { --accent: #00b5ad; }
+[data-kind="sun"] { --accent: #f5a300; }
+[data-kind="sunset"] { --accent: #ff375f; }
+[data-kind="cloud"] { --accent: #3478f6; }
+[data-kind="eye"] { --accent: #5e5ce6; }
+[data-kind="gauge"] { --accent: #a550d6; }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
@@ -99,7 +120,7 @@ a { color: inherit; }
 .ui { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.sky { position: fixed; inset: 0; z-index: -1; background: linear-gradient(var(--sky-a), var(--sky-b) 45%, var(--sky-c)); }
+.sky { position: fixed; inset: 0; z-index: -1; background: var(--sky); }
 
 /* ---------- Views (compact) ---------- */
 .panel { display: none; }
@@ -115,21 +136,23 @@ body[data-view="locations"] .sky { background: var(--bg); }
 
 /* ---------- Hero ---------- */
 .hero { padding: 18px 0 32px; text-align: center; color: #fff; text-shadow: 0 1px 8px rgba(0, 20, 50, .28); }
-.hero h1 { font-size: clamp(1.65rem, 6vw, 2.15rem); font-weight: 400; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
-.hero-region { font-size: .94rem; font-weight: 500; margin-top: 3px; }
-.hero-temp { font-size: clamp(5.4rem, 24vw, 7rem); font-weight: 200; line-height: 1.08; letter-spacing: -.04em; position: relative; display: table; margin: 6px auto 4px; }
-.hero-temp span { position: absolute; left: 100%; top: 0; }
-.hero-desc { font-size: 1.25rem; font-weight: 500; }
-.hero-range { font-size: 1.2rem; font-weight: 500; }
-.hero-range span { margin: 0 5px; }
+.hero h1 { font-family: var(--rounded); font-size: clamp(1.65rem, 6vw, 2.15rem); font-weight: 600; letter-spacing: -.01em; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
+.hero-region { font-size: .94rem; font-weight: 500; margin-top: 3px; opacity: .9; }
+.hero-temp { font-family: var(--rounded); font-size: clamp(5.2rem, 23vw, 6.8rem); font-weight: 700; line-height: 1.08; letter-spacing: -.05em; position: relative; display: table; margin: 4px auto 6px; }
+.hero-temp span { position: absolute; left: 100%; top: 0; font-weight: 500; opacity: .85; }
+.hero-desc { font-family: var(--rounded); font-size: 1.2rem; font-weight: 600; }
+.hero-range { font-family: var(--rounded); font-size: 1rem; font-weight: 600; display: flex; justify-content: center; gap: 8px; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.hero-range span { padding: 4px 12px; border-radius: 99px; background: rgba(255, 255, 255, .2); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .45); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); text-shadow: none; }
 .status { padding: 48px 20px; text-align: center; color: #fff; }
 .status button { margin-top: 16px; padding: 12px 24px; border-radius: 99px; background: #fff; color: #004fa8; font-weight: 600; }
 .spinner { width: 30px; height: 30px; margin: 0 auto 14px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 
 /* ---------- Cards ---------- */
-.card { background: var(--material); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); border-radius: 22px; overflow: hidden; min-width: 0; }
-.card-title { display: flex; align-items: center; gap: 6px; font-size: .84rem; font-weight: 600; color: var(--label-2); padding: 13px 16px 0; }
+.card { background: var(--material); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); border-radius: 26px; overflow: hidden; min-width: 0; box-shadow: inset 0 0 0 1px var(--edge), var(--shadow); }
+.card-title { display: flex; align-items: center; gap: 9px; font-family: var(--rounded); font-size: .94rem; font-weight: 600; color: var(--label); padding: 14px 16px 2px; }
+.card-title .icon { width: 26px; height: 26px; padding: 5px; border-radius: 8px; color: #fff; background: var(--accent, var(--tint)); box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .3); }
+.card-title .icon .ui { stroke-width: 2.2; }
 .dash { display: grid; gap: 12px; }
 .hours { display: flex; overflow-x: auto; padding: 10px 8px 14px; }
 /* Touch screens swipe the strip, so hide its scrollbar there. With a mouse it stays as a thin
@@ -142,36 +165,39 @@ body[data-view="locations"] .sky { background: var(--bg); }
     .hours { scrollbar-width: thin; scrollbar-color: var(--separator) transparent; cursor: grab; user-select: none; }
     .hours.dragging { cursor: grabbing; }
 }
-.hour { flex: 1 0 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.hour { flex: 1 0 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; border-radius: 18px; font-variant-numeric: tabular-nums; }
+.hour.now { background: color-mix(in srgb, var(--accent, var(--tint)) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, var(--tint)) 30%, transparent); }
+.hour.now time { color: var(--accent, var(--tint)); }
 .hour time { font-size: .88rem; font-weight: 600; white-space: nowrap; }
 .hour .icon { width: 30px; height: 30px; }
 .hour small { font-size: .78rem; font-weight: 600; color: var(--rain); min-height: 1.3em; }
-.hour b { font-weight: 500; font-size: 1.1rem; }
+.hour b { font-family: var(--rounded); font-weight: 600; font-size: 1.1rem; }
 
 .days { list-style: none; padding: 4px 16px; }
 .days li + li { border-top: .5px solid var(--separator); }
 .day { width: 100%; min-height: 56px; display: grid; grid-template-columns: 78px 42px 2.5em minmax(40px, 1fr) 2.5em; align-items: center; gap: 6px; text-align: left; font-variant-numeric: tabular-nums; }
 .day:focus-visible { outline-offset: -2px; border-radius: 8px; }
-.day-name { font-weight: 600; line-height: 1.15; }
+.day-name { font-family: var(--rounded); font-weight: 600; line-height: 1.15; }
 .day-name small { display: block; font-weight: 400; font-size: .78rem; color: var(--label-2); }
 .day-icon { text-align: center; color: var(--rain); font-size: .75rem; font-weight: 600; }
 .day-icon .icon { width: 28px; height: 28px; margin: auto; }
 .day-low { color: var(--label-2); text-align: right; }
 .day-high { text-align: right; font-weight: 500; }
-.range { height: 5px; border-radius: 9px; background: var(--fill); position: relative; margin-left: 4px; }
+.range { height: 7px; border-radius: 9px; background: var(--fill); position: relative; margin-left: 4px; }
 .range i { position: absolute; inset-block: 0; border-radius: 9px; min-width: 5px; }
 
 .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .metric { min-height: 158px; display: flex; flex-direction: column; }
-.metric-value { font-size: 1.95rem; font-weight: 400; padding: 5px 16px; line-height: 1.15; }
+.metric-value { font-family: var(--rounded); font-size: 1.95rem; font-weight: 600; padding: 8px 16px 5px; line-height: 1.15; letter-spacing: -.01em; }
 .metric-value small { font-size: 1.05rem; font-weight: 500; }
 .metric-extra { padding: 0 16px; }
 .metric-note { margin-top: auto; padding: 8px 16px 14px; font-size: .9rem; line-height: 1.25; }
 .meter { height: 5px; border-radius: 9px; position: relative; margin-top: 8px; background: var(--fill); }
 .meter.uv { background: linear-gradient(90deg, #34c759, #ffd60a 30%, #ff9f0a 55%, #ff375f 78%, #bf5af2); }
-.meter i { position: absolute; top: 50%; width: 11px; height: 11px; border-radius: 50%; background: #fff; border: 2px solid #333; transform: translate(-50%, -50%); }
+.meter { height: 7px; }
+.meter i { position: absolute; top: 50%; width: 15px; height: 15px; border-radius: 50%; background: #fff; border: 3px solid var(--accent, #333); box-shadow: 0 1px 4px rgba(0, 0, 0, .25); transform: translate(-50%, -50%); }
 .wind-row { display: flex; align-items: center; justify-content: space-between; padding-right: 14px; }
-.compass { width: 46px; height: 46px; border: 1.5px solid var(--separator); border-radius: 50%; display: grid; place-items: center; color: var(--tint); flex: none; }
+.compass { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: var(--accent, var(--tint)); background: color-mix(in srgb, var(--accent, var(--tint)) 14%, transparent); flex: none; }
 footer { color: #fff; text-align: center; font-size: .78rem; line-height: 1.6; padding: 26px 8px 4px; text-shadow: 0 1px 4px rgba(0, 20, 50, .5); }
 footer span { display: inline-block; margin: 0 6px; }
 
@@ -222,7 +248,7 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border: 0; bo
 /* ---------- Locations ---------- */
 .locations { flex-direction: column; gap: 16px; max-width: 640px; margin: auto; padding: calc(var(--safe-t) + 28px) 16px calc(var(--tabbar) + 24px); }
 .locations-head { display: flex; align-items: center; justify-content: space-between; }
-.large-title { font-size: 2.1rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+.large-title { font-family: var(--rounded); font-size: 2.1rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
 .round-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--fill); display: grid; place-items: center; color: var(--tint); flex: none; }
 .locations-head .round-btn { display: none; }
 .search { display: flex; align-items: center; gap: 8px; padding-left: 12px; border-radius: 14px; background: var(--fill); color: var(--label-2); }
@@ -263,7 +289,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
 [data-theme="dark"] dialog { background: #111113; }
 .sheet-head { position: relative; padding: 24px 68px 12px; text-align: center; flex: none; touch-action: none; }
 .sheet-head::before { content: ""; position: absolute; top: 7px; left: calc(50% - 18px); width: 36px; height: 5px; border-radius: 5px; background: var(--separator); }
-.sheet-head h2 { font-size: 1.06rem; font-weight: 600; }
+.sheet-head h2 { font-family: var(--rounded); font-size: 1.06rem; font-weight: 600; }
 .sheet-head p { font-size: .84rem; color: var(--label-2); }
 .sheet-head .round-btn { position: absolute; right: 14px; top: 14px; color: var(--label-2); }
 .sheet-body { overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px calc(28px + var(--safe-b)); display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); }
@@ -274,13 +300,12 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
 .row small { display: block; font-size: .86rem; color: var(--label-2); }
 .day-summary { display: flex; align-items: center; justify-content: center; gap: 16px; }
 .day-summary .icon { width: 64px; height: 64px; }
-.day-summary strong { display: block; font-size: 1.3rem; font-weight: 600; }
+.day-summary strong { display: block; font-family: var(--rounded); font-size: 1.3rem; font-weight: 600; }
 .day-summary span { color: var(--label-2); }
 
 /* ---------- Regular width ---------- */
 @media (min-width: 620px) {
     .metrics { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-    .card { border-radius: 24px; }
     dialog { margin: auto; max-width: 560px; max-height: 86dvh; border-radius: 28px; }
     .sheet-head::before { display: none; }
     .sheet-head { touch-action: auto; }
@@ -288,8 +313,8 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
 @media (min-width: 900px) {
     body .tabbar { display: none; }
     body .panel.forecast-panel, body .panel.radar-panel { display: block; }
-    body[data-view] .sky { background: linear-gradient(var(--sky-a), var(--sky-b) 45%, var(--sky-c)); }
-    body .panel.locations { display: flex; position: fixed; inset: 14px auto 14px 14px; width: 300px; padding: 22px 16px; overflow-y: auto; background: var(--material); -webkit-backdrop-filter: blur(36px) saturate(1.6); backdrop-filter: blur(36px) saturate(1.6); border-radius: 28px; margin: 0; }
+    body[data-view] .sky { background: var(--sky); }
+    body .panel.locations { display: flex; position: fixed; inset: 14px auto 14px 14px; width: 300px; padding: 22px 16px; overflow-y: auto; background: var(--material); -webkit-backdrop-filter: blur(36px) saturate(1.6); backdrop-filter: blur(36px) saturate(1.6); border-radius: 28px; margin: 0; box-shadow: inset 0 0 0 1px var(--edge), var(--shadow); }
     .locations-head .round-btn { display: grid; }
     .large-title { font-size: 1.75rem; }
     .group { background: var(--fill); border-radius: 18px; }
@@ -316,7 +341,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
 }
 @media (max-width: 899px) and (max-height: 480px) { .radar-controls { left: auto; right: 12px; width: min(420px, calc(100% - 80px)); } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
-@media (prefers-reduced-transparency: reduce) { :root { --material: var(--group); --bar: var(--group); } }
+@media (prefers-reduced-transparency: reduce) { :root { --material: var(--group); --bar: var(--group); } .hero-range span { background: rgba(0, 0, 0, .25); } }
 </style>
 </head>
 <body data-view="forecast">
@@ -399,11 +424,11 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
         <div class="status" id="loading" role="status"><div class="spinner"></div>Loading weather…</div>
         <div class="status" id="error" role="alert" hidden><p id="error-text"></p><button type="button" id="retry">Try Again</button></div>
         <div class="dash" id="dashboard" hidden>
-            <section class="card hourly">
+            <section class="card hourly" data-kind="clock">
                 <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Hourly Forecast</h2>
                 <div class="hours" id="hours" tabindex="0" role="group" aria-label="Next 24 hours"></div>
             </section>
-            <section class="card">
+            <section class="card" data-kind="calendar">
                 <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>12-Day Forecast</h2>
                 <ol class="days" id="days"></ol>
             </section>
@@ -413,7 +438,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
     </section>
 
     <section class="panel radar-panel" aria-label="Weather radar">
-        <div class="card radar-card">
+        <div class="card radar-card" data-kind="map">
             <h2 class="card-title"><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg>Weather Radar</h2>
             <div id="map"><p class="map-error" id="map-error" hidden>The map couldn’t load. Check your connection and reload.</p></div>
             <button class="map-btn" id="fullscreen" type="button" aria-label="Full screen radar" aria-pressed="false"><svg class="icon"><use href="#i-expand"/></svg></button>
@@ -885,7 +910,7 @@ async function loadWeather() {
 function hourMarkup(i, label) {
     const { time, temperature_2m, precipitation_probability, weather_code, is_day } = weather.hourly;
     const rain = precipitation_probability[i];
-    return `<div class="hour"><time datetime="${time[i]}">${label || clock(time[i], true)}</time>${weatherIcon(weather_code[i], is_day[i])}` +
+    return `<div class="hour${label === 'Now' ? ' now' : ''}"><time datetime="${time[i]}">${label || clock(time[i], true)}</time>${weatherIcon(weather_code[i], is_day[i])}` +
         `<span class="sr">${condition(weather_code[i])[0]}</span><small>${rain ? `<span class="sr">Rain chance </span>${percent(rain)}` : ''}</small><b>${temp(temperature_2m[i])}</b></div>`;
 }
 
@@ -929,8 +954,8 @@ function renderWeather() {
     const uv = daily.uv_index_max[0];
     const feelsDiff = current.apparent_temperature - current.temperature_2m;
     const metric = (symbol, title, value, note = '', extra = '') =>
-        `<section class="card metric"><h2 class="card-title">${icon('i-' + symbol)}${title}</h2><div class="metric-value">${value.replace(/ (\S+)$/, ' <small>$1</small>')}</div><div class="metric-extra">${extra}</div><p class="metric-note">${note}</p></section>`;
-    const windCard = `<section class="card metric"><h2 class="card-title">${icon('i-wind')}Wind</h2><div class="wind-row"><div class="metric-value">${wind(current.wind_speed_10m).replace(/ (\S+)$/, ' <small>$1</small>')}</div>` +
+        `<section class="card metric" data-kind="${symbol}"><h2 class="card-title">${icon('i-' + symbol)}${title}</h2><div class="metric-value">${value.replace(/ (\S+)$/, ' <small>$1</small>')}</div><div class="metric-extra">${extra}</div><p class="metric-note">${note}</p></section>`;
+    const windCard = `<section class="card metric" data-kind="wind"><h2 class="card-title">${icon('i-wind')}Wind</h2><div class="wind-row"><div class="metric-value">${wind(current.wind_speed_10m).replace(/ (\S+)$/, ' <small>$1</small>')}</div>` +
         (direction ? `<div class="compass" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" style="transform:rotate(${current.wind_direction_10m + 180}deg)"><path d="M12 2 6 11h4.500v11h3V11H18z" fill="currentColor"/></svg></div>` : '') +
         `</div><p class="metric-note">${direction ? `From the ${direction}` : ''}</p></section>`;
     const uvName = uv < 3 ? 'Low' : uv < 6 ? 'Moderate' : uv < 8 ? 'High' : uv < 11 ? 'Very high' : 'Extreme';
