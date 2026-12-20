@@ -131,8 +131,17 @@ body[data-view="locations"] .sky { background: var(--bg); }
 .card { background: var(--material); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); border-radius: 22px; overflow: hidden; min-width: 0; }
 .card-title { display: flex; align-items: center; gap: 6px; font-size: .84rem; font-weight: 600; color: var(--label-2); padding: 13px 16px 0; }
 .dash { display: grid; gap: 12px; }
-.hours { display: flex; overflow-x: auto; padding: 10px 8px 14px; scrollbar-width: none; }
-.hours::-webkit-scrollbar { display: none; }
+.hours { display: flex; overflow-x: auto; padding: 10px 8px 14px; }
+/* Touch screens swipe the strip, so hide its scrollbar there. With a mouse it stays as a thin
+   bar, and the wheel and click-and-drag also scroll it (see "Mouse scrolling" in the script). */
+@media (hover: none), (pointer: coarse) {
+    .hours { scrollbar-width: none; }
+    .hours::-webkit-scrollbar { display: none; }
+}
+@media (hover: hover) and (pointer: fine) {
+    .hours { scrollbar-width: thin; scrollbar-color: var(--separator) transparent; cursor: grab; user-select: none; }
+    .hours.dragging { cursor: grabbing; }
+}
 .hour { flex: 1 0 60px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .hour time { font-size: .88rem; font-weight: 600; white-space: nowrap; }
 .hour .icon { width: 30px; height: 30px; }
@@ -234,6 +243,10 @@ input[type="range"]::-moz-range-thumb { width: 24px; height: 24px; border: 0; bo
 .check { color: var(--tint); visibility: hidden; }
 .place[aria-current] .check { visibility: visible; }
 .empty { padding: 18px 16px; color: var(--label-2); }
+#recent-locations li { display: flex; align-items: center; }
+.remove { width: 44px; height: 44px; margin-right: 6px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--label-2); }
+.remove .icon { width: 1em; height: 1em; }
+.remove:hover { color: var(--label); background: var(--fill); }
 
 /* ---------- Tab bar ---------- */
 .tabbar { position: fixed; z-index: 10; inset: auto 0 0; height: var(--tabbar); padding: 0 max(8px, env(safe-area-inset-right)) var(--safe-b) max(8px, env(safe-area-inset-left)); display: flex; justify-content: center; background: var(--bar); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8); border-top: .5px solid var(--separator); }
@@ -263,7 +276,6 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
 .day-summary .icon { width: 64px; height: 64px; }
 .day-summary strong { display: block; font-size: 1.3rem; font-weight: 600; }
 .day-summary span { color: var(--label-2); }
-.sheet-body .hours { scrollbar-width: thin; }
 
 /* ---------- Regular width ---------- */
 @media (min-width: 620px) {
@@ -474,6 +486,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .42); }
             <ul class="group">
                 <li class="row"><span>Opens to<small id="default-name"></small></span><button id="clear-default" type="button" hidden>Clear</button></li>
                 <li class="row"><button id="default-mine" type="button">Use My Location</button><small id="default-mine-note" hidden></small></li>
+                <li class="row"><button id="default-last" type="button">Use Last Used Location</button></li>
                 <li class="row" id="default-place-row" hidden><button id="default-place" type="button"></button></li>
             </ul>
         </section>
@@ -588,14 +601,35 @@ function loadRecents() {
 }
 
 /* ---------- Default location ----------
-   Saved as {mine: true} to open on the device's location, or as a searched place. */
+   Saved as {mine: true} to open on the device's location, {last: true} to open on the
+   last place searched for or picked, or as one fixed place. With nothing saved, the app
+   opens on the device's location if the browser already allows it, and otherwise on the
+   last used place (Washington D.C. until a place has been picked). */
 let defaultPlace = null;
 let geoBlocked = !navigator.geolocation;
+let geoGranted = false;
+const validPlace = l => l && typeof l.name === 'string' && Number.isFinite(l.lat) && Number.isFinite(l.lon);
+
+function lastPlace() {
+    try {
+        const saved = JSON.parse(store.get('lastLocation') || 'null');
+        if (validPlace(saved)) return { lat: saved.lat, lon: saved.lon, name: saved.name };
+    } catch { /* fall through */ }
+    return recents[0] || DEFAULT_LOCATION; // recents cover visits from before lastLocation existed
+}
+
+function rememberLastPlace(location) {
+    if (!location.mine) store.set('lastLocation', JSON.stringify({ lat: location.lat, lon: location.lon, name: location.name }));
+}
+
+// "Last used" is the default when it's saved, and when nothing is saved and location isn't allowed.
+const opensToLast = () => Boolean(defaultPlace?.last) || (!defaultPlace && !geoGranted);
 
 function loadDefault() {
     try {
         const saved = JSON.parse(store.get('defaultLocation') || 'null');
         if (saved?.mine) defaultPlace = { mine: true };
+        else if (saved?.last) defaultPlace = { last: true };
         else if (saved && typeof saved.name === 'string' && Number.isFinite(saved.lat) && Number.isFinite(saved.lon)) {
             defaultPlace = { lat: saved.lat, lon: saved.lon, name: saved.name };
         }
@@ -611,10 +645,12 @@ function setDefault(value) {
 
 function renderDefault() {
     $('default-name').textContent = defaultPlace?.mine ? 'My Location'
+        : opensToLast() ? `Last used location (${splitName(lastPlace().name)[0]})`
         : defaultPlace ? defaultPlace.name
-        : 'Not set: your location if allowed, otherwise Washington D.C.';
+        : 'My Location';
     $('clear-default').hidden = !defaultPlace;
     $('default-mine').disabled = geoBlocked || Boolean(defaultPlace?.mine);
+    $('default-last').disabled = opensToLast();
     $('default-mine-note').hidden = !geoBlocked;
     $('default-mine-note').textContent = navigator.geolocation
         ? 'Location access is blocked for this site. Allow it in your browser to use this.'
@@ -629,7 +665,11 @@ async function watchLocationPermission() {
     if (!navigator.geolocation || !navigator.permissions?.query) return;
     try {
         const status = await navigator.permissions.query({ name: 'geolocation' });
-        const update = () => { geoBlocked = status.state === 'denied'; renderDefault(); };
+        const update = () => {
+            geoBlocked = status.state === 'denied';
+            geoGranted = status.state === 'granted';
+            renderDefault();
+        };
         status.addEventListener('change', update);
         update();
     } catch { /* permission state unknown: asking on click still works */ }
@@ -641,11 +681,28 @@ function useMyLocationByDefault() {
     $('default-mine').disabled = true;
     navigator.geolocation.getCurrentPosition(() => {
         geoBlocked = false;
+        geoGranted = true;
         setDefault({ mine: true });
     }, error => {
         if (error.code === error.PERMISSION_DENIED) geoBlocked = true;
         renderDefault();
     }, { enableHighAccuracy: false, maximumAge: 300000, timeout: 8000 });
+}
+
+// Removing a place also forgets it as the last used place, so the app doesn't keep
+// opening on it. A place saved as the default in Settings stays until changed there.
+function removeRecent(location) {
+    const index = recents.findIndex(saved => samePlace(saved, location));
+    recents = recents.filter(saved => !samePlace(saved, location));
+    store.set('recentLocations', JSON.stringify(recents));
+    try {
+        const last = JSON.parse(store.get('lastLocation') || 'null');
+        if (last && samePlace(last, location)) store.remove('lastLocation');
+    } catch { /* nothing saved */ }
+    renderRecents();
+    // Keep keyboard focus in the list: on the next place's remove button, else the one before.
+    const buttons = $('recent-locations').querySelectorAll('.remove');
+    (buttons[Math.min(index, buttons.length - 1)] || $('my-location')).focus();
 }
 
 function renderRecents() {
@@ -673,12 +730,21 @@ function renderRecents() {
         const button = li.firstChild;
         button.toggleAttribute('aria-current', !place.mine && samePlace(location, place));
         button.addEventListener('click', () => { placeRequest++; selectPlace(location); });
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'remove';
+        remove.innerHTML = icon('i-close');
+        remove.setAttribute('aria-label', `Remove ${city} from recent locations`);
+        remove.title = 'Remove';
+        remove.addEventListener('click', () => removeRecent(location));
+        li.append(remove);
         list.append(li);
     }
 }
 
 function selectPlace(location, stay = false) {
     place = location;
+    rememberLastPlace(location);
     message('');
     if (!stay) { setView('forecast'); scrollTo(0, 0); }
     renderRecents();
@@ -716,11 +782,33 @@ async function search(event) {
     }
 }
 
+// True only if the browser has already granted location, so opening never prompts.
+async function locationGranted() {
+    if (!navigator.geolocation || !navigator.permissions?.query) return false;
+    try { return (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; }
+    catch { return false; }
+}
+
+// Opening order: the default saved in Settings; with none, the device's location if
+// already allowed, otherwise the last used place (Washington D.C. before any is picked).
+async function openStartPlace() {
+    if (defaultPlace?.mine) return locate(true); // chosen in Settings: asking is expected
+    if (!defaultPlace) {
+        const request = placeRequest;
+        geoGranted = await locationGranted();
+        renderDefault();
+        if (request !== placeRequest) return; // the user already picked a place
+        if (geoGranted) return locate(true);
+    }
+    placeRequest++;
+    selectPlace(defaultPlace?.last || !defaultPlace ? lastPlace() : defaultPlace, true);
+}
+
 function locate(initial) {
     const request = ++placeRequest;
     const fail = () => {
         if (request !== placeRequest) return;
-        if (initial) selectPlace(DEFAULT_LOCATION, true);
+        if (initial) selectPlace(lastPlace(), true);
         else message('Your location isn’t available. Check this site’s location permission.', true);
     };
     if (!navigator.geolocation) return fail();
@@ -728,6 +816,7 @@ function locate(initial) {
     else message('Finding your location…');
     navigator.geolocation.getCurrentPosition(({ coords }) => {
         if (request !== placeRequest) return;
+        geoGranted = true;
         const location = { lat: coords.latitude, lon: coords.longitude, name: 'My Location', mine: true };
         selectPlace(location, initial);
         nameMyLocation(location);
@@ -1056,6 +1145,41 @@ function setupSheet(sheet) {
     head.addEventListener('pointercancel', end);
 }
 
+/* ---------- Mouse scrolling ----------
+   A mouse wheel only scrolls vertically, so over an hourly strip it scrolls sideways
+   instead, until the strip reaches its end; then the page scrolls as usual. Trackpads
+   and shift+wheel already scroll sideways and are left alone. Dragging with the mouse
+   also scrolls. Delegated from document, as the detail sheet builds its strip later. */
+document.addEventListener('wheel', event => {
+    const strip = event.target.closest?.('.hours');
+    if (!strip || event.ctrlKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    const max = strip.scrollWidth - strip.clientWidth;
+    const delta = event.deltaY * (event.deltaMode === 1 ? 40 : event.deltaMode === 2 ? strip.clientWidth : 1);
+    if (max <= 0 || (delta < 0 && strip.scrollLeft <= 0) || (delta > 0 && strip.scrollLeft >= max - 1)) return;
+    event.preventDefault();
+    strip.scrollLeft += delta;
+}, { passive: false });
+
+document.addEventListener('pointerdown', event => {
+    const strip = event.target.closest?.('.hours');
+    if (!strip || event.pointerType !== 'mouse' || event.button !== 0 || strip.scrollWidth <= strip.clientWidth) return;
+    const startX = event.clientX, startLeft = strip.scrollLeft;
+    const move = e => {
+        if (!strip.classList.contains('dragging') && Math.abs(e.clientX - startX) < 4) return;
+        strip.classList.add('dragging');
+        strip.scrollLeft = startLeft - (e.clientX - startX);
+    };
+    const end = () => {
+        strip.classList.remove('dragging');
+        removeEventListener('pointermove', move);
+        removeEventListener('pointerup', end);
+        removeEventListener('pointercancel', end);
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+});
+
 /* ---------- Start ---------- */
 document.querySelectorAll('footer').forEach(f => f.append($('credits').content.cloneNode(true)));
 loadSettings();
@@ -1077,6 +1201,7 @@ wideQuery.addEventListener('change', () => setView(document.body.dataset.view));
 $('search-form').addEventListener('submit', search);
 $('my-location').addEventListener('click', () => locate(false));
 $('default-mine').addEventListener('click', useMyLocationByDefault);
+$('default-last').addEventListener('click', () => setDefault({ last: true }));
 $('default-place').addEventListener('click', () => setDefault({ lat: place.lat, lon: place.lon, name: place.name }));
 $('clear-default').addEventListener('click', () => setDefault(null));
 $('retry').addEventListener('click', loadWeather);
@@ -1097,12 +1222,7 @@ fillRange($('opacity'));
 fillRange($('timeline'));
 // The map is created the first time it is visible, and resized with its container.
 new ResizeObserver(([entry]) => { if (entry.contentRect.width && entry.contentRect.height) initMap(); }).observe($('map'));
-if (defaultPlace && !defaultPlace.mine) {
-    placeRequest++;
-    selectPlace(defaultPlace, true);
-} else {
-    locate(true);
-}
+openStartPlace();
 
 if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(error => console.log('SW registration failed: ', error));

@@ -1,7 +1,8 @@
 $(document).ready(async function () {
   window.globals = window.globals || {};
-  window.globals.webroot = "http://localhost:8000/blog/";
-  //window.globals.webroot = "https://greataction.org/blog/";
+  // Root-relative, so it's always the same origin as the page
+  // (localhost in dev, greataction.org in production): no CORS involved.
+  window.globals.webroot = "/blog/";
 
   async function getData() {
     const url = globals.webroot + "index.json";

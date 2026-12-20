@@ -1,0 +1,22 @@
+{
+  "name": "greataction.org",
+  "version": "0.0.0",
+  "description": "Personal website for greataction.org — a static site, no server code required.",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/twofive0/greataction.org.git"
+  },
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/twofive0/greataction.org/issues"
+  },
+  "homepage": "https://github.com/twofive0/greataction.org#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  },
+  "private": true
+}
