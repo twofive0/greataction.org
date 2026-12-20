@@ -93,6 +93,76 @@ test.describe('current weather badge', () => {
       await expect(page.locator('#wb-place')).toHaveText('Chicago');
     });
   });
+
+  test.describe('before location access is decided', () => {
+    /** Make the browser report "prompt", and answer the location request the way the visitor would. */
+    async function promptFor(page, allow) {
+      await page.addInitScript(allow => {
+        navigator.permissions.query = async () => /** @type {any} */ ({ state: 'prompt' });
+        window.locationAsks = 0;
+        navigator.geolocation.getCurrentPosition = (ok, fail) => {
+          window.locationAsks++;
+          setTimeout(() => allow ? ok(/** @type {any} */ ({ coords: { latitude: 45.52, longitude: -122.68 } })) : fail?.(/** @type {any} */ ({ code: 1 })), 300);
+        };
+      }, allow);
+    }
+    const locateButton = page => page.getByRole('button', { name: 'Use my location' });
+
+    test('does not ask on load; offers a button and shows the last used place', async ({ page, context }) => {
+      await stub(context);
+      await promptFor(page, true);
+      await openHome(page, { lastLocation: CHICAGO });
+      await expect(page.locator('#wb-place')).toHaveText('Chicago');
+      await expect(locateButton(page)).toBeVisible();
+      expect(await page.evaluate(() => window.locationAsks)).toBe(0);
+    });
+
+    test('the button asks, then switches to the visitor\'s location', async ({ page, context }) => {
+      const requests = await stub(context);
+      await promptFor(page, true);
+      await openHome(page, { lastLocation: CHICAGO });
+      await locateButton(page).click();
+      await expect(page.locator('#wb-place')).toHaveText('Portland');
+      await expect(page.locator('#locate-button')).toBeHidden();
+      expect(await page.evaluate(() => window.locationAsks)).toBe(1);
+      expect(requests.at(-1)?.searchParams.get('latitude')).toBe('45.52');
+    });
+
+    test('refusing keeps the last used place and hides the button', async ({ page, context }) => {
+      await stub(context);
+      await promptFor(page, false);
+      await openHome(page, { lastLocation: CHICAGO });
+      await locateButton(page).click();
+      await expect(page.locator('#locate-button')).toBeHidden();
+      await expect(page.locator('#wb-place')).toHaveText('Chicago');
+    });
+
+    test('no button when a default place is saved', async ({ page, context }) => {
+      await stub(context);
+      await promptFor(page, true);
+      await openHome(page, { defaultLocation: DENVER });
+      await expect(page.locator('#wb-place')).toHaveText('Denver');
+      await expect(page.locator('#locate-button')).toBeHidden();
+    });
+  });
+
+  test('no button when location access was refused before', async ({ page, context }) => {
+    await stub(context);
+    await page.addInitScript(() => { navigator.permissions.query = async () => /** @type {any} */ ({ state: 'denied' }); });
+    await openHome(page, { lastLocation: CHICAGO });
+    await expect(page.locator('#wb-place')).toHaveText('Chicago');
+    await expect(page.locator('#locate-button')).toBeHidden();
+  });
+
+  test.describe('with location permission already allowed', () => {
+    test.use({ geolocation: { latitude: 45.52, longitude: -122.68 }, permissions: ['geolocation'] });
+    test('no button is shown', async ({ page, context }) => {
+      await stub(context);
+      await openHome(page, { lastLocation: CHICAGO });
+      await expect(page.locator('#wb-place')).toHaveText('Portland');
+      await expect(page.locator('#locate-button')).toBeHidden();
+    });
+  });
 });
 
 test.describe('search', () => {
